@@ -15,7 +15,8 @@ export interface ApiClientOptions {
   baseUrl: string;
   /** Extra headers for every request, e.g. a forwarded request ID. */
   headers?: Record<string, string>;
-  fetch?: typeof globalThis.fetch;
+  /** Custom fetch, e.g. one that refreshes the session on 401. openapi-fetch calls it with a Request. */
+  fetch?: (input: Request) => Promise<Response>;
 }
 
 /** Thrown by `unwrap` so callers (and TanStack Query) see one error shape. */

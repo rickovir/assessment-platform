@@ -6,11 +6,27 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 type Querier interface {
+	// M1 Identity queries. Reads of company-owned rows always filter on company_id.
+	CreateCompany(ctx context.Context, arg CreateCompanyParams) (CreateCompanyRow, error)
+	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	GetCompany(ctx context.Context, id uuid.UUID) (GetCompanyRow, error)
+	// Locks the token row so two concurrent refreshes cannot both rotate it.
+	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (GetRefreshTokenForUpdateRow, error)
+	// Sign-in only: the one lookup that is not company-scoped, because the
+	// company is not known until the user is found.
+	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
+	GetUserInCompany(ctx context.Context, arg GetUserInCompanyParams) (GetUserInCompanyRow, error)
+	InsertRefreshToken(ctx context.Context, arg InsertRefreshTokenParams) error
 	// True once `app migrate up` has created River's tables.
 	JobTablesExist(ctx context.Context) (bool, error)
+	RevokeRefreshToken(ctx context.Context, arg RevokeRefreshTokenParams) error
+	RevokeUserRefreshTokens(ctx context.Context, arg RevokeUserRefreshTokensParams) error
+	SetLastLogin(ctx context.Context, arg SetLastLoginParams) error
 }
 
 var _ Querier = (*Queries)(nil)

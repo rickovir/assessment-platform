@@ -1,7 +1,9 @@
 package platform
 
 import (
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,4 +39,26 @@ func TestConfigStringRedactsSecrets(t *testing.T) {
 	assert.NotContains(t, s, "hunter2")
 	assert.NotContains(t, s, "s3cret")
 	assert.Contains(t, s, "postgres://app:***@db:5432/app")
+}
+
+func TestLoadConfigJWTKeys(t *testing.T) {
+	t.Setenv("APP_ENV", "prod")
+	t.Setenv("DATABASE_URL", "postgres://x@db/app")
+
+	t.Setenv("JWT_KEYS", "")
+	_, err := LoadConfig()
+	assert.ErrorContains(t, err, "JWT_KEYS is required")
+
+	t.Setenv("JWT_KEYS", "k1:short")
+	_, err = LoadConfig()
+	assert.ErrorContains(t, err, "at least 32 bytes")
+
+	t.Setenv("JWT_KEYS", "k2:"+strings.Repeat("b", 32)+", k1:"+strings.Repeat("a", 40))
+	c, err := LoadConfig()
+	require.NoError(t, err)
+	require.Len(t, c.JWTKeys, 2)
+	assert.Equal(t, "k2", c.JWTKeys[0].ID, "the first key signs")
+	assert.True(t, c.CookieSecure, "cookies are Secure outside dev and test")
+	assert.Equal(t, 15*time.Minute, c.AccessTokenTTL)
+	assert.NotContains(t, c.String(), strings.Repeat("a", 40))
 }

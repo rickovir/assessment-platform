@@ -6,6 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/assessment-platform/api/internal/health"
+	"github.com/assessment-platform/api/internal/identity"
 	"github.com/assessment-platform/api/internal/middleware"
 	"github.com/assessment-platform/api/internal/platform"
 )
@@ -43,16 +44,21 @@ func New(d Deps) (*gin.Engine, error) {
 	r.GET("/healthz", health.NewHandler(d.DB).Get)
 
 	v1 := r.Group("/api/v1")
-	registerModules(v1, d)
+	if err := registerModules(v1, d); err != nil {
+		return nil, err
+	}
 	return r, nil
 }
 
-// registerModules is where M1 to M8 mount their routes, for example:
-//
-//	identity.Register(v1, identity.New(d.DB, d.Config))
-//
-// Each module owns its own paths in packages/api-contract/openapi.yaml.
-func registerModules(v1 *gin.RouterGroup, d Deps) {
-	_ = v1
-	_ = d
+// registerModules is where M1 to M8 mount their routes. Each module owns its
+// own paths in packages/api-contract/openapi.yaml. Recruiter routes of M3 to
+// M8 go behind identity.RequireRecruiter(idSvc), which scopes the request to
+// the recruiter's company (read it with identity.CompanyFromContext).
+func registerModules(v1 *gin.RouterGroup, d Deps) error {
+	idSvc, err := identity.NewService(identity.NewRepository(d.DB), d.Config)
+	if err != nil {
+		return err
+	}
+	identity.Register(v1, identity.NewHandler(idSvc, d.Config.CookieSecure))
+	return nil
 }

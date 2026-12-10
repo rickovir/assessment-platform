@@ -3,6 +3,7 @@
 //	app serve              HTTP API
 //	app worker             River background jobs
 //	app migrate <command>  database migrations (app migrate help)
+//	app seed company ...   create a company and its first recruiter
 package main
 
 import (
@@ -21,10 +22,11 @@ import (
 	"github.com/assessment-platform/api/internal/server"
 )
 
-const usage = `usage: app <serve|worker|migrate|healthcheck> [args]
+const usage = `usage: app <serve|worker|migrate|seed|healthcheck> [args]
   serve        run the HTTP API on HTTP_ADDR
   worker       run background jobs
   migrate      up | down [N|all] | version | force VERSION
+  seed         company --name NAME --admin-email EMAIL (creates a company and its first recruiter)
   healthcheck  exit 0 if the local API's /healthz returns 200 (for container health checks)`
 
 func main() {
@@ -57,6 +59,8 @@ func run(args []string) error {
 		return worker(ctx, cfg, logger)
 	case "migrate":
 		return platform.RunMigrate(ctx, cfg, args[1:], os.Stdout)
+	case "seed":
+		return seed(ctx, cfg, args[1:], os.Stdout)
 	case "healthcheck":
 		return healthcheck(ctx, cfg)
 	case "help", "-h", "--help":
