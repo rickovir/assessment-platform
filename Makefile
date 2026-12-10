@@ -29,7 +29,7 @@ help: ## List targets
 .PHONY: dev
 dev: install up migrate ## Start Postgres, Mailpit, API, worker and web (Ctrl-C stops the app processes)
 	@echo "API http://localhost:8080/healthz   Web http://localhost:$(or $(WEB_PORT),3000)   Mail http://localhost:8025"
-	@$(MAKE) --no-print-directory -j3 dev-api dev-worker dev-web
+	@"$(MAKE)" --no-print-directory -j3 dev-api dev-worker dev-web
 
 .PHONY: dev-api dev-worker dev-web
 dev-api:
@@ -58,7 +58,7 @@ down: ## Stop local services (keeps data)
 .PHONY: reset-db
 reset-db: ## Delete the local database volume and start fresh
 	@$(COMPOSE) --profile app down -v
-	@$(MAKE) --no-print-directory up migrate
+	@"$(MAKE)" --no-print-directory up migrate
 
 # ---------- database ----------
 
