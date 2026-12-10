@@ -1,0 +1,62 @@
+name: ci-web
+
+# Web checks run only when the web app, a shared package or the workspace changes.
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - ".github/workflows/ci-web.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".nvmrc"
+      - ".github/workflows/ci-web.yml"
+
+concurrency:
+  group: ci-web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version comes from packageManager in package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint the OpenAPI contract
+        run: pnpm --filter @assessment/api-contract lint
+
+      - name: Regenerate the TypeScript client
+        run: pnpm --filter @assessment/api-client gen
+      - name: Fail if the generated client differs from the commit
+        run: |
+          if [ -n "$(git status --porcelain -- packages/api-client/src)" ]; then
+            git diff -- packages/api-client/src
+            echo "::error::Generated API client is stale. Run 'make gen' and commit the result."
+            exit 1
+          fi
+
+      - name: Lint
+        run: pnpm -r --if-present lint
+      - name: Type check
+        run: pnpm -r --if-present typecheck
+      - name: Build
+        run: pnpm --filter web build

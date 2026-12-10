@@ -1,0 +1,4 @@
+* text=auto eol=lf
+apps/api/db/sqlc/** linguist-generated=true
+packages/api-client/src/schema.d.ts linguist-generated=true
+pnpm-lock.yaml linguist-generated=true

@@ -1,0 +1,15 @@
+{
+  "name": "@assessment/api-contract",
+  "private": true,
+  "version": "0.0.0",
+  "description": "OpenAPI source of truth (packages/api-contract/openapi.yaml)",
+  "files": [
+    "openapi.yaml"
+  ],
+  "scripts": {
+    "lint": "redocly lint openapi.yaml --skip-rule=operation-4xx-response --skip-rule=info-license --skip-rule=no-server-example.com --skip-rule=no-unused-components"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.88.0"
+  }
+}

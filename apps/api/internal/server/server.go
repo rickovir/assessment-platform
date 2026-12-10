@@ -1,0 +1,58 @@
+// Package server assembles the Gin engine: shared middleware, the health
+// check and each module's routes.
+package server
+
+import (
+	"github.com/gin-gonic/gin"
+
+	"github.com/assessment-platform/api/internal/health"
+	"github.com/assessment-platform/api/internal/middleware"
+	"github.com/assessment-platform/api/internal/platform"
+)
+
+// Deps are the shared services modules receive when they register routes.
+type Deps struct {
+	Config platform.Config
+	DB     *platform.DB
+	Jobs   *platform.Jobs
+	Mailer platform.Mailer
+}
+
+// New returns the HTTP handler for `app serve`.
+func New(d Deps) (*gin.Engine, error) {
+	if !d.Config.IsDev() {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	r := gin.New()
+	r.HandleMethodNotAllowed = true
+	r.ContextWithFallback = true // c.Done()/c.Value() follow the request context
+	if err := r.SetTrustedProxies(d.Config.TrustedProxies); err != nil {
+		return nil, err
+	}
+
+	r.Use(
+		middleware.RequestID(),
+		middleware.AccessLog(),
+		middleware.Recover(),
+		middleware.Errors(),
+		middleware.BodyLimit(d.Config.MaxBodyBytes),
+	)
+	r.NoRoute(middleware.NotFound)
+	r.NoMethod(middleware.MethodNotAllowed)
+
+	r.GET("/healthz", health.NewHandler(d.DB).Get)
+
+	v1 := r.Group("/api/v1")
+	registerModules(v1, d)
+	return r, nil
+}
+
+// registerModules is where M1 to M8 mount their routes, for example:
+//
+//	identity.Register(v1, identity.New(d.DB, d.Config))
+//
+// Each module owns its own paths in packages/api-contract/openapi.yaml.
+func registerModules(v1 *gin.RouterGroup, d Deps) {
+	_ = v1
+	_ = d
+}

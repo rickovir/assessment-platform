@@ -1,0 +1,69 @@
+# Local development services. `make dev` starts these, then runs the API,
+# worker and web app on the host so they hot-reload.
+# `make up-all` also builds and runs api and worker as containers (profile "app").
+name: assessment-platform
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+  migrate:
+    profiles: ["app"]
+    build: { context: ../apps/api }
+    command: ["migrate", "up"]
+    environment: &app-env
+      APP_ENV: dev
+      DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      LOG_JSON: "true"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    profiles: ["app"]
+    build: { context: ../apps/api }
+    command: ["serve"]
+    environment: *app-env
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    profiles: ["app"]
+    build: { context: ../apps/api }
+    command: ["worker"]
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

@@ -1,0 +1,25 @@
+# sqlc generates type-safe Go from the SQL in db/queries.
+# Run with `make gen` (uses the sqlc Docker image, so no cgo toolchain is needed).
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations
+    # One folder per module; sqlc does not recurse, so each module adds its folder here.
+    queries:
+      - db/queries/platform
+    gen:
+      go:
+        package: sqlc
+        out: db/sqlc
+        sql_package: pgx/v5
+        emit_json_tags: true
+        emit_interface: true
+        emit_empty_slices: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            nullable: true
+            go_type: github.com/google/uuid.NullUUID
+          - db_type: timestamptz
+            go_type: time.Time

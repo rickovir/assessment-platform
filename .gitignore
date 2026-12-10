@@ -1,0 +1,10 @@
+.env
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+apps/api/bin/
+coverage/
+.DS_Store
+.idea/

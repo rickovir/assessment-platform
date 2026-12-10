@@ -1,0 +1,90 @@
+# Single source of truth for the HTTP API.
+#
+# Conventions (see the spec's API section):
+# - Business endpoints live under /api/v1 and are written here with the full
+#   path, e.g. /api/v1/modules. Each module owns its own paths; tag them with
+#   the module (M1 Identity, M3 Library, ...).
+# - Errors use the shared ErrorResponse; lists use cursor pagination.
+# - After editing, run `make gen` and commit packages/api-client/src/schema.d.ts.
+#   CI fails when the generated client is stale.
+openapi: 3.1.0
+info:
+  title: Assessment Platform API
+  version: 0.1.0
+servers:
+  - url: /
+    description: Same origin (the web app proxies /api and /healthz to the API)
+tags:
+  - name: M0 Foundation
+    description: Platform endpoints shared by every module
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Liveness and readiness of the API, Postgres and the job queue
+      tags: [M0 Foundation]
+      security: []
+      responses:
+        "200":
+          description: Every check passed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+        "503":
+          description: At least one check failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        checks:
+          type: object
+          description: One entry per dependency (db, jobs)
+          additionalProperties:
+            type: string
+            enum: [ok, down]
+      example:
+        status: ok
+        checks: { db: ok, jobs: ok }
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable code
+              enum:
+                - validation_failed
+                - bad_request
+                - unauthorized
+                - forbidden
+                - not_found
+                - method_not_allowed
+                - conflict
+                - payload_too_large
+                - rate_limited
+                - unavailable
+                - internal
+            message:
+              type: string
+            fields:
+              type: object
+              description: Per-field messages, only for validation_failed
+              additionalProperties: { type: string }
+  responses:
+    Error:
+      description: Standard error envelope
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }

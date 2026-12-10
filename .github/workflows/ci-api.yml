@@ -1,0 +1,101 @@
+name: ci-api
+
+# Go checks run only when the API (or this workflow) changes.
+on:
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "scripts/check-migrations.sh"
+      - ".github/workflows/ci-api.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "scripts/check-migrations.sh"
+      - ".github/workflows/ci-api.yml"
+
+concurrency:
+  group: ci-api-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: apps/api
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: apps/api
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Unit and integration tests (testcontainers starts Postgres)
+        run: go test -race -count=1 ./...
+
+  generated:
+    name: generated code is fresh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Regenerate sqlc code
+        run: docker run --rm -v "$PWD:/src" -w /src sqlc/sqlc:1.31.1 generate
+      - name: Fail if db/sqlc differs from the commit
+        run: |
+          if [ -n "$(git status --porcelain -- db/sqlc)" ]; then
+            git status --short -- db/sqlc
+            git diff -- db/sqlc
+            echo "::error::Generated sqlc code is stale. Run 'make gen' and commit the result."
+            exit 1
+          fi
+
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgres://app:app@localhost:5432/app?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Check migration names and up/down pairs
+        run: bash ../../scripts/check-migrations.sh db/migrations
+      - name: Build
+        run: go build -o bin/app ./cmd/app
+      - name: Round trip (up, down all, up)
+        run: |
+          ./bin/app migrate up
+          ./bin/app migrate down all
+          ./bin/app migrate up
+      - name: Docker image builds
+        run: docker build -t api:ci .

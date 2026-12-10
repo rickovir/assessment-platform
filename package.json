@@ -1,0 +1,17 @@
+{
+  "name": "assessment-platform",
+  "private": true,
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "gen": "pnpm --filter @assessment/api-client gen",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm --filter web build"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}
