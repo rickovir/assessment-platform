@@ -20,6 +20,7 @@ import (
 
 	"github.com/assessment-platform/api/internal/execution"
 	"github.com/assessment-platform/api/internal/grading"
+	"github.com/assessment-platform/api/internal/identity"
 	"github.com/assessment-platform/api/internal/identity/identitytest"
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/platform"
@@ -90,7 +91,7 @@ func TestGradingIntegration(t *testing.T) {
 			Create: func(ctx context.Context) (string, error) {
 				qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true))
 				s, err := svc.Create(ctx, grading.NewSubmission{
-					AnswerID: uuid.New(), QuestionID: qid, LanguageID: python, Source: "x", Kind: grading.KindSubmit,
+					AnswerID: answerFor(t, db, ctx, qid), QuestionID: qid, LanguageID: python, Source: "x", Kind: grading.KindSubmit,
 				})
 				if err != nil {
 					return "", err
@@ -129,7 +130,7 @@ func TestGradingIntegration(t *testing.T) {
 		a := identitytest.NewTenant(t, ids, "http-a")
 		b := identitytest.NewTenant(t, ids, "http-b")
 		qid := programmingQuestion(t, lib, a.Ctx, cases("1 2", "3", true))
-		s := grade(t, a.Ctx, adder, submit(t, a.Ctx, qid, uuid.New()))
+		s := grade(t, a.Ctx, adder, submit(t, a.Ctx, qid, answerFor(t, db, a.Ctx, qid)))
 
 		status, body := post(t, router, b.AccessToken, "/api/v1/code-submissions/"+s.ID.String()+"/regrade")
 		assert.Equal(t, http.StatusNotFound, status, body)
@@ -163,7 +164,7 @@ func TestGradingIntegration(t *testing.T) {
 		// The second case's expected output is wrong (2 + 2 is not 5), so a
 		// correct program loses its 3 points.
 		qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true), weighted(cases("2 2", "5", false), 3))
-		answer := uuid.New()
+		answer := answerFor(t, db, ctx, qid)
 		s := grade(t, ctx, adder, submit(t, ctx, qid, answer))
 		require.Equal(t, grading.StatusGraded, s.Status)
 		assert.Equal(t, 1.0, *s.Score)
@@ -213,7 +214,7 @@ func TestGradingIntegration(t *testing.T) {
 	t.Run("a stale job does nothing after a re-grade", func(t *testing.T) {
 		ctx := identitytest.NewTenant(t, ids, "stale").Ctx
 		qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true))
-		s := grade(t, ctx, adder, submit(t, ctx, qid, uuid.New()))
+		s := grade(t, ctx, adder, submit(t, ctx, qid, answerFor(t, db, ctx, qid)))
 		again, err := svc.Regrade(ctx, s.ID)
 		require.NoError(t, err)
 		require.NoError(t, svc.GradeSubmission(ctx, adder, s.ID, 1, time.Millisecond, false))
@@ -232,7 +233,7 @@ func TestGradingIntegration(t *testing.T) {
 	t.Run("sandbox failures retry, then mark error for re-grade", func(t *testing.T) {
 		ctx := identitytest.NewTenant(t, ids, "sandbox").Ctx
 		qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true))
-		s := submit(t, ctx, qid, uuid.New())
+		s := submit(t, ctx, qid, answerFor(t, db, ctx, qid))
 		down := &execution.FakeRunner{SubmitErr: execution.ErrUnavailable}
 
 		err := svc.GradeSubmission(ctx, down, s.ID, 1, time.Millisecond, false)
@@ -261,7 +262,7 @@ func TestGradingIntegration(t *testing.T) {
 	t.Run("an invalid run is an error at once", func(t *testing.T) {
 		ctx := identitytest.NewTenant(t, ids, "invalid").Ctx
 		qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true))
-		s := submit(t, ctx, qid, uuid.New())
+		s := submit(t, ctx, qid, answerFor(t, db, ctx, qid))
 		bad := &execution.FakeRunner{SubmitErr: fmt.Errorf("%w: JUDGE0_URL is not set", execution.ErrInvalidRequest)}
 		require.NoError(t, svc.GradeSubmission(ctx, bad, s.ID, 1, time.Millisecond, false), "no retry")
 		got, err := svc.Get(ctx, s.ID)
@@ -273,7 +274,7 @@ func TestGradingIntegration(t *testing.T) {
 	t.Run("a retried job polls its batch instead of running again", func(t *testing.T) {
 		ctx := identitytest.NewTenant(t, ids, "resume").Ctx
 		qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true))
-		s := submit(t, ctx, qid, uuid.New())
+		s := submit(t, ctx, qid, answerFor(t, db, ctx, qid))
 		slow := &execution.FakeRunner{PendingPolls: 1000}
 		short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 		err := svc.GradeSubmission(short, slow, s.ID, 1, time.Millisecond, false)
@@ -288,7 +289,7 @@ func TestGradingIntegration(t *testing.T) {
 	t.Run("run: sample cases, custom input and limits", func(t *testing.T) {
 		ctx := identitytest.NewTenant(t, ids, "run").Ctx
 		qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true), cases("5 5", "10", false))
-		answer := uuid.New()
+		answer := answerFor(t, db, ctx, qid)
 		run := func(custom *string) (grading.Submission, error) {
 			return svc.Create(ctx, grading.NewSubmission{
 				AnswerID: answer, QuestionID: qid, LanguageID: python, Source: "x", Kind: grading.KindRun, CustomStdin: custom,
@@ -336,7 +337,7 @@ func TestGradingIntegration(t *testing.T) {
 	t.Run("hidden cases are hidden from the candidate", func(t *testing.T) {
 		ctx := identitytest.NewTenant(t, ids, "hidden").Ctx
 		qid := programmingQuestion(t, lib, ctx, cases("1 2", "3", true), cases("5 5", "11", false))
-		s := grade(t, ctx, adder, submit(t, ctx, qid, uuid.New()))
+		s := grade(t, ctx, adder, submit(t, ctx, qid, answerFor(t, db, ctx, qid)))
 		v := s.CandidateView()
 		assert.Equal(t, "3\n", v.Cases[0].Stdout)
 		assert.Empty(t, v.Cases[1].Stdout)
@@ -441,6 +442,32 @@ func age(t *testing.T, db *platform.DB, answer uuid.UUID) {
 	_, err := db.Exec(context.Background(),
 		"UPDATE code_submissions SET created_at = created_at - interval '1 minute' WHERE answer_id = $1", answer)
 	require.NoError(t, err)
+}
+
+// answerFor makes an answer of M5's to qid: answers.id is the foreign key
+// of code_submissions.answer_id. It writes the rows an invitation and an
+// attempt would leave, as directly as the schema allows.
+func answerFor(t *testing.T, db *platform.DB, ctx context.Context, qid library.QuestionID) uuid.UUID { //nolint:revive // t first
+	t.Helper()
+	cid, err := identity.CompanyFromContext(ctx)
+	require.NoError(t, err)
+	var id uuid.UUID
+	err = db.QueryRow(context.Background(), `
+WITH q AS (SELECT module_id FROM questions WHERE company_id = $1 AND id = $2),
+t AS (INSERT INTO tests (company_id, name, deadline_at) VALUES ($1, 'Grading', now() + interval '1 day') RETURNING id),
+tm AS (INSERT INTO test_modules (company_id, test_id, module_id, position, time_limit_sec)
+       SELECT $1, t.id, q.module_id, 0, 600 FROM t, q RETURNING id, test_id),
+c AS (INSERT INTO candidates (company_id, email) VALUES ($1, gen_random_uuid() || '@example.com') RETURNING id),
+i AS (INSERT INTO invitations (company_id, test_id, candidate_id, token_hash, token_salt)
+      SELECT $1, t.id, c.id, sha256(gen_random_uuid()::text::bytea), substring(sha256(gen_random_uuid()::text::bytea) FROM 1 FOR 16)
+      FROM t, c RETURNING id, test_id),
+a AS (INSERT INTO attempts (company_id, invitation_id, test_id) SELECT $1, i.id, i.test_id FROM i RETURNING id),
+m AS (INSERT INTO module_attempts (company_id, attempt_id, test_module_id, started_at, deadline_at, question_order)
+      SELECT $1, a.id, tm.id, now(), now() + interval '10 minutes', ARRAY[$2::uuid] FROM a, tm RETURNING id)
+INSERT INTO answers (company_id, module_attempt_id, question_id) SELECT $1, m.id, $2 FROM m RETURNING id`,
+		cid.UUID(), qid.UUID()).Scan(&id)
+	require.NoError(t, err)
+	return id
 }
 
 func post(t *testing.T, h http.Handler, token, path string) (int, string) {

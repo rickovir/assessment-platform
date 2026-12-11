@@ -14,6 +14,10 @@ type Querier interface {
 	ArchiveModule(ctx context.Context, arg ArchiveModuleParams) (Module, error)
 	CountInvitationsByStatus(ctx context.Context, arg CountInvitationsByStatusParams) ([]CountInvitationsByStatusRow, error)
 	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int32, error)
+	// M5 Candidate Runner queries. Every query filters on company_id.
+	// ---------- attempts ----------
+	// Creates the invitation's attempt once; a second open does nothing.
+	CreateAttempt(ctx context.Context, arg CreateAttemptParams) (int64, error)
 	// M1 Identity queries. Reads of company-owned rows always filter on company_id.
 	CreateCompany(ctx context.Context, arg CreateCompanyParams) (CreateCompanyRow, error)
 	// Returns no row when the candidate is already invited to the test.
@@ -30,6 +34,8 @@ type Querier interface {
 	// token names one.
 	// ---------- tests ----------
 	CreateTest(ctx context.Context, arg CreateTestParams) (Test, error)
+	// A module the candidate never opened, recorded when the attempt finishes.
+	CreateUnstartedModuleAttempt(ctx context.Context, arg CreateUnstartedModuleAttemptParams) (ModuleAttempt, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	// ---------- code_case_results ----------
 	DeleteCaseResults(ctx context.Context, arg DeleteCaseResultsParams) error
@@ -40,12 +46,23 @@ type Querier interface {
 	// Callers first load the question with its company_id.
 	DeleteTestCases(ctx context.Context, questionID uuid.UUID) error
 	DeleteTestModules(ctx context.Context, arg DeleteTestModulesParams) error
+	// The question's answer, created blank when the candidate never saved one.
+	EnsureAnswer(ctx context.Context, arg EnsureAnswerParams) (Answer, error)
+	FinishAttempt(ctx context.Context, arg FinishAttemptParams) (int64, error)
 	FinishSubmission(ctx context.Context, arg FinishSubmissionParams) (CodeSubmission, error)
+	GetAnswer(ctx context.Context, arg GetAnswerParams) (Answer, error)
+	GetAttempt(ctx context.Context, arg GetAttemptParams) (Attempt, error)
+	GetAttemptByInvitation(ctx context.Context, arg GetAttemptByInvitationParams) (Attempt, error)
+	// Serialises module starts, submits and finishing for one attempt.
+	GetAttemptForUpdate(ctx context.Context, arg GetAttemptForUpdateParams) (Attempt, error)
 	GetCompany(ctx context.Context, id uuid.UUID) (GetCompanyRow, error)
+	// ---------- idempotency_keys ----------
+	GetIdempotencyKey(ctx context.Context, arg GetIdempotencyKeyParams) (IdempotencyKey, error)
 	GetInvitation(ctx context.Context, arg GetInvitationParams) (GetInvitationRow, error)
 	GetInvitationByTokenHash(ctx context.Context, tokenHash []byte) (GetInvitationByTokenHashRow, error)
 	GetLanguage(ctx context.Context, id int32) (GetLanguageRow, error)
 	GetModule(ctx context.Context, arg GetModuleParams) (Module, error)
+	GetModuleAttempt(ctx context.Context, arg GetModuleAttemptParams) (ModuleAttempt, error)
 	// Locks the module row, so an edit and LockModule cannot interleave: an edit
 	// that passed the locked check commits before the lock is taken, or waits.
 	GetModuleForUpdate(ctx context.Context, arg GetModuleForUpdateParams) (Module, error)
@@ -70,6 +87,9 @@ type Querier interface {
 	// True once `app migrate up` has created River's tables.
 	JobTablesExist(ctx context.Context) (bool, error)
 	LatestSubmission(ctx context.Context, arg LatestSubmissionParams) (CodeSubmission, error)
+	ListAnswers(ctx context.Context, arg ListAnswersParams) ([]Answer, error)
+	ListAttemptAnswers(ctx context.Context, arg ListAttemptAnswersParams) ([]Answer, error)
+	ListAttemptsByTest(ctx context.Context, arg ListAttemptsByTestParams) ([]Attempt, error)
 	ListCaseResults(ctx context.Context, arg ListCaseResultsParams) ([]CodeCaseResult, error)
 	ListInvitations(ctx context.Context, arg ListInvitationsParams) ([]ListInvitationsRow, error)
 	// M3 Content Library queries. Every query that touches a company-owned row
@@ -77,6 +97,7 @@ type Querier interface {
 	// question's company_id.
 	// ---------- languages (global) ----------
 	ListLanguages(ctx context.Context, enabledOnly bool) ([]ListLanguagesRow, error)
+	ListModuleAttempts(ctx context.Context, arg ListModuleAttemptsParams) ([]ModuleAttempt, error)
 	ListModules(ctx context.Context, arg ListModulesParams) ([]ListModulesRow, error)
 	// ---------- options ----------
 	ListOptions(ctx context.Context, arg ListOptionsParams) ([]QuestionOption, error)
@@ -100,9 +121,16 @@ type Querier interface {
 	// How many runs an answer has made and when the last one started, for the
 	// Run limits (10 per question per attempt, one every 5 s).
 	RunStats(ctx context.Context, arg RunStatsParams) (RunStatsRow, error)
+	// ---------- answers ----------
+	// Autosave: writes the response and keeps the larger time spent.
+	SaveAnswer(ctx context.Context, arg SaveAnswerParams) (Answer, error)
+	SaveIdempotencyKey(ctx context.Context, arg SaveIdempotencyKeyParams) error
+	SetAnswerScore(ctx context.Context, arg SetAnswerScoreParams) error
+	SetAttemptTotals(ctx context.Context, arg SetAttemptTotalsParams) error
 	SetInvitationError(ctx context.Context, arg SetInvitationErrorParams) error
 	SetInvitationToken(ctx context.Context, arg SetInvitationTokenParams) error
 	SetLastLogin(ctx context.Context, arg SetLastLoginParams) error
+	SetModuleScore(ctx context.Context, arg SetModuleScoreParams) error
 	// Remembers the Judge0 batch, so a retried job polls it instead of running
 	// the code again.
 	SetSubmissionBatch(ctx context.Context, arg SetSubmissionBatchParams) (int64, error)
@@ -110,8 +138,11 @@ type Querier interface {
 	// Records a verify job's outcome only if the question has not changed since
 	// the job started (same revision, still pending).
 	SetVerifyResult(ctx context.Context, arg SetVerifyResultParams) (int64, error)
+	// ---------- module_attempts ----------
+	StartModuleAttempt(ctx context.Context, arg StartModuleAttemptParams) (ModuleAttempt, error)
 	// Moves a queued (or retried running) submission to running at revision.
 	StartSubmission(ctx context.Context, arg StartSubmissionParams) (int64, error)
+	SubmitModuleAttempt(ctx context.Context, arg SubmitModuleAttemptParams) (int64, error)
 	UpdateModule(ctx context.Context, arg UpdateModuleParams) (Module, error)
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (Question, error)
 	UpdateTest(ctx context.Context, arg UpdateTestParams) (Test, error)
