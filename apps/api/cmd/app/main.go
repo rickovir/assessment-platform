@@ -22,6 +22,7 @@ import (
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/platform"
 	"github.com/assessment-platform/api/internal/server"
+	"github.com/assessment-platform/api/internal/tests"
 )
 
 const usage = `usage: app <serve|worker|migrate|seed|healthcheck> [args]
@@ -140,9 +141,15 @@ func worker(ctx context.Context, cfg platform.Config, logger *slog.Logger) error
 	if err != nil {
 		return err
 	}
+	mailer, err := platform.NewMailer(cfg)
+	if err != nil {
+		return err
+	}
 	workers := platform.NewWorkers()
 	// Modules register their workers here.
-	library.RegisterWorkers(workers, library.NewService(library.NewRepository(db), nil), runner)
+	libSvc := library.NewService(library.NewRepository(db), nil)
+	library.RegisterWorkers(workers, libSvc, runner)
+	tests.RegisterWorkers(workers, tests.NewService(tests.NewRepository(db), libSvc, nil, server.TestOptions(cfg)), mailer)
 	jobs, err := platform.NewJobs(db, cfg, workers, logger)
 	if err != nil {
 		return err

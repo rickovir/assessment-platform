@@ -11,12 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Candidate struct {
+	ID        uuid.UUID `json:"id"`
+	CompanyID uuid.UUID `json:"company_id"`
+	Email     string    `json:"email"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Company struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type Invitation struct {
+	ID          uuid.UUID   `json:"id"`
+	CompanyID   uuid.UUID   `json:"company_id"`
+	TestID      uuid.UUID   `json:"test_id"`
+	CandidateID uuid.UUID   `json:"candidate_id"`
+	TokenHash   []byte      `json:"token_hash"`
+	TokenSalt   []byte      `json:"token_salt"`
+	Status      string      `json:"status"`
+	SentAt      *time.Time  `json:"sent_at"`
+	SendCount   int32       `json:"send_count"`
+	LastError   pgtype.Text `json:"last_error"`
+	StartedAt   *time.Time  `json:"started_at"`
+	CompletedAt *time.Time  `json:"completed_at"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
 }
 
 type Language struct {
@@ -87,6 +112,20 @@ type RefreshToken struct {
 	CreatedAt time.Time  `json:"created_at"`
 }
 
+type Test struct {
+	ID          uuid.UUID     `json:"id"`
+	CompanyID   uuid.UUID     `json:"company_id"`
+	Name        string        `json:"name"`
+	Intro       string        `json:"intro"`
+	DeadlineAt  time.Time     `json:"deadline_at"`
+	Sequential  bool          `json:"sequential"`
+	Status      string        `json:"status"`
+	PublishedAt *time.Time    `json:"published_at"`
+	CreatedBy   uuid.NullUUID `json:"created_by"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
+}
+
 type TestCase struct {
 	ID             uuid.UUID `json:"id"`
 	QuestionID     uuid.UUID `json:"question_id"`
@@ -95,6 +134,17 @@ type TestCase struct {
 	ExpectedOutput string    `json:"expected_output"`
 	Weight         float64   `json:"weight"`
 	IsSample       bool      `json:"is_sample"`
+}
+
+type TestModule struct {
+	ID                 uuid.UUID `json:"id"`
+	CompanyID          uuid.UUID `json:"company_id"`
+	TestID             uuid.UUID `json:"test_id"`
+	ModuleID           uuid.UUID `json:"module_id"`
+	Position           int32     `json:"position"`
+	TimeLimitSec       int32     `json:"time_limit_sec"`
+	PassingGrade       float64   `json:"passing_grade"`
+	AllowedLanguageIds []int32   `json:"allowed_language_ids"`
 }
 
 type User struct {

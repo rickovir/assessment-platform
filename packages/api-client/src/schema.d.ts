@@ -273,6 +273,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The company's tests, newest first */
+        get: operations["listTests"];
+        put?: never;
+        /** Create a draft test with its modules */
+        post: operations["createTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        /** One test with its modules and invitation counts */
+        get: operations["getTest"];
+        put?: never;
+        post?: never;
+        /** Delete a draft (409 once published) */
+        delete: operations["deleteTest"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a test (once published only name, intro and deadline)
+         * @description Moving the deadline of a closed test reopens it.
+         */
+        patch: operations["updateTest"];
+        trace?: never;
+    };
+    "/api/v1/tests/{id}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a draft's modules, in order (409 once published) */
+        put: operations["setTestModules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tests/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a draft and lock its modules
+         * @description Checks the deadline and the modules, then locks every module (M3).
+         *     When a module is not ready the test stays a draft and the 422 lists
+         *     each problem in `fields`, keyed `modules.<n>.questions.<m>` (1-based).
+         *     Publishing an open test returns it unchanged.
+         */
+        post: operations["publishTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tests/{id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        /** A test's invitations, newest first, each with its link */
+        get: operations["listInvitations"];
+        put?: never;
+        /**
+         * Invite candidates from pasted emails or a CSV (409 unless the test is open)
+         * @description `emails` takes addresses separated by commas, semicolons, spaces or
+         *     new lines ("Ann Lee <ann@example.com>" keeps the name). `csv` takes
+         *     the text of a CSV file with an `email` column and an optional `name`
+         *     column (without a header: email, then name). At most 500 addresses.
+         *     Each new address gets an invitation and a queued email; invalid,
+         *     repeated and already-invited addresses come back in `skipped`.
+         */
+        post: operations["inviteCandidates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the invitation email again, with the same link */
+        post: operations["resendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -513,6 +646,154 @@ export interface components {
             /** @description 0 (default) or 2048 to 524288 */
             memory_kb?: number;
         };
+        /**
+         * @description closed = published and the deadline has passed
+         * @enum {string}
+         */
+        TestStatus: "draft" | "open" | "closed";
+        Test: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            intro: string;
+            /** Format: date-time */
+            deadline_at: string;
+            /** @description Modules must be taken in order */
+            sequential: boolean;
+            status: components["schemas"]["TestStatus"];
+            /** Format: date-time */
+            published_at: string | null;
+            module_count: number;
+            invitation_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TestPage: {
+            items: components["schemas"]["Test"][];
+            next_cursor: string | null;
+        };
+        TestModule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            module_id: string;
+            position: number;
+            time_limit_sec: number;
+            /** @description Percent of the module's max points needed to pass */
+            passing_grade: number;
+            /** @description Language IDs (GET /languages); empty for multiple choice */
+            allowed_language_ids: number[];
+            /** @description The library module, read through M3 */
+            module: {
+                name: string;
+                type: components["schemas"]["ModuleType"];
+                question_count: number;
+                total_time_sec: number;
+                /** Format: date-time */
+                locked_at: string | null;
+                /** Format: date-time */
+                archived_at: string | null;
+            };
+        };
+        TestDetail: components["schemas"]["Test"] & {
+            modules: components["schemas"]["TestModule"][];
+            /** @description Invitation counts by status */
+            invitations: {
+                pending: number;
+                sent: number;
+                started: number;
+                completed: number;
+            };
+        };
+        TestModuleInput: {
+            /** Format: uuid */
+            module_id: string;
+            /** @description 0 or absent: the module's total time; else 60 to 86400 */
+            time_limit_sec?: number;
+            /** @default 50 */
+            passing_grade: number;
+            /** @description Programming modules; absent means every enabled language. Multiple choice takes none. */
+            allowed_language_ids?: number[];
+        };
+        CreateTestRequest: {
+            name: string;
+            intro?: string;
+            /**
+             * Format: date-time
+             * @description Must be in the future
+             */
+            deadline_at: string;
+            /** @default false */
+            sequential: boolean;
+            modules?: components["schemas"]["TestModuleInput"][];
+        };
+        /** @description Absent fields stay as they are. Once published only name, intro and deadline_at change. */
+        UpdateTestRequest: {
+            name?: string;
+            intro?: string;
+            /** Format: date-time */
+            deadline_at?: string;
+            sequential?: boolean;
+        };
+        /**
+         * @description pending = email queued; started and completed come from the candidate runner
+         * @enum {string}
+         */
+        InvitationStatus: "pending" | "sent" | "started" | "completed";
+        Invitation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            test_id: string;
+            candidate: {
+                /** Format: uuid */
+                id: string;
+                /** Format: email */
+                email: string;
+                name: string;
+            };
+            status: components["schemas"]["InvitationStatus"];
+            /**
+             * Format: date-time
+             * @description Last time the email was delivered to the mail server
+             */
+            sent_at: string | null;
+            send_count: number;
+            /** @description Why the last send failed; cleared on success */
+            last_error: string | null;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** @description The candidate's personal link; null when it was made under an earlier key (resend makes a new one) */
+            link: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        InvitationPage: {
+            items: components["schemas"]["Invitation"][];
+            next_cursor: string | null;
+        };
+        InviteRequest: {
+            /** @description Pasted addresses */
+            emails?: string;
+            /** @description Text of a CSV file */
+            csv?: string;
+        };
+        InviteResult: {
+            invited: components["schemas"]["Invitation"][];
+            skipped: {
+                email: string;
+                /**
+                 * @example not a valid email address
+                 * @example listed more than once
+                 * @example already invited to this test
+                 */
+                reason: string;
+            }[];
+        };
         ErrorResponse: {
             error: {
                 /**
@@ -542,6 +823,8 @@ export interface components {
     parameters: {
         ModuleId: string;
         QuestionId: string;
+        TestId: string;
+        InvitationId: string;
         /** @description next_cursor from the previous page */
         Cursor: string;
         Limit: number;
@@ -1045,6 +1328,281 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listTests: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["TestStatus"];
+                /** @description next_cursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of tests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    createTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    setTestModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    modules: components["schemas"]["TestModuleInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The test with its new modules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    publishTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open test */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    listInvitations: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["InvitationStatus"];
+                /** @description next_cursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of invitations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    inviteCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Invitations created and emails queued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteResult"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resendInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["InvitationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
