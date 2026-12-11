@@ -34,8 +34,9 @@ func TestLoadConfigRejectsBadValues(t *testing.T) {
 }
 
 func TestConfigStringRedactsSecrets(t *testing.T) {
-	c := Config{DatabaseURL: "postgres://app:hunter2@db:5432/app", SMTPPassword: "s3cret"}
+	c := Config{DatabaseURL: "postgres://app:hunter2@db:5432/app", SMTPPassword: "s3cret", Judge0APIKey: "j0-key"}
 	s := c.String()
+	assert.NotContains(t, s, "j0-key")
 	assert.NotContains(t, s, "hunter2")
 	assert.NotContains(t, s, "s3cret")
 	assert.Contains(t, s, "postgres://app:***@db:5432/app")

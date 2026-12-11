@@ -44,6 +44,11 @@ type Config struct {
 	RefreshTokenTTL time.Duration
 	// CookieSecure marks session cookies Secure (HTTPS only).
 	CookieSecure bool
+
+	// Judge0URL and Judge0APIKey reach the code execution sandbox (M2).
+	// Only the worker reads them; the API never talks to Judge0.
+	Judge0URL    string
+	Judge0APIKey string
 }
 
 // JWTKey is one HMAC key, named by the token header's kid.
@@ -75,6 +80,8 @@ func LoadConfig() (Config, error) {
 		SMTPUsername:    os.Getenv("SMTP_USERNAME"),
 		SMTPPassword:    os.Getenv("SMTP_PASSWORD"),
 		MailFrom:        env("MAIL_FROM", "Assessment Platform <no-reply@localhost>"),
+		Judge0URL:       os.Getenv("JUDGE0_URL"),
+		Judge0APIKey:    os.Getenv("JUDGE0_API_KEY"),
 		DBConnectWithin: 30 * time.Second,
 		ShutdownTimeout: 30 * time.Second,
 	}
@@ -133,9 +140,10 @@ func (c Config) String() string {
 	for i, k := range c.JWTKeys {
 		kids[i] = k.ID
 	}
-	return fmt.Sprintf("env=%s http=%s db=%s smtp=%s:%d smtp_user=%s smtp_password=%s workers=%d jwt_kids=%s",
+	return fmt.Sprintf("env=%s http=%s db=%s smtp=%s:%d smtp_user=%s smtp_password=%s workers=%d jwt_kids=%s judge0=%s judge0_key=%s",
 		c.Env, c.HTTPAddr, RedactURL(c.DatabaseURL), c.SMTPHost, c.SMTPPort,
-		c.SMTPUsername, redact(c.SMTPPassword), c.WorkerConcurrency, strings.Join(kids, ","))
+		c.SMTPUsername, redact(c.SMTPPassword), c.WorkerConcurrency, strings.Join(kids, ","),
+		RedactURL(c.Judge0URL), redact(c.Judge0APIKey))
 }
 
 // IsDev reports whether the app runs in local development.
