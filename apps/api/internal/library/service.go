@@ -737,7 +737,7 @@ func correctCount(opts []Option) int {
 func optionsOf(in []OptionInput) []Option {
 	out := make([]Option, len(in))
 	for i, o := range in {
-		out[i] = Option{Label: OptionLabel(i), Body: o.Body, IsCorrect: o.IsCorrect}
+		out[i] = Option{Body: o.Body, IsCorrect: o.IsCorrect}
 	}
 	return out
 }

@@ -105,10 +105,7 @@ func (s *Service) GradingView(ctx context.Context, questionID QuestionID) (Gradi
 	case ModuleProgramming:
 		g.Cases = make([]GradingCase, len(q.TestCases))
 		for i, c := range q.TestCases {
-			g.Cases[i] = GradingCase{
-				ID: c.ID, Position: c.Position, Stdin: c.Stdin, ExpectedOutput: c.ExpectedOutput,
-				Weight: c.Weight, IsSample: c.IsSample,
-			}
+			g.Cases[i] = GradingCase(c)
 		}
 		if q.CPUTimeMs != nil {
 			g.CPUTimeMs = *q.CPUTimeMs

@@ -469,7 +469,7 @@ func (r *Repository) ReplaceTestCases(ctx context.Context, id QuestionID, cases 
 }
 
 // OptionLabel is the label of the i-th option: A, B, C, D, E.
-func OptionLabel(i int) string { return string(rune('A' + i)) }
+func OptionLabel(i int) string { return string("ABCDE"[i]) }
 
 type encodedRow struct {
 	image    pgtype.Text
