@@ -22,12 +22,17 @@ type Querier interface {
 	CreateModule(ctx context.Context, arg CreateModuleParams) (Module, error)
 	// ---------- questions ----------
 	CreateQuestion(ctx context.Context, arg CreateQuestionParams) (Question, error)
+	// M6 Grading and Scoring queries. Every query filters on company_id.
+	// ---------- code_submissions ----------
+	CreateSubmission(ctx context.Context, arg CreateSubmissionParams) (CodeSubmission, error)
 	// M4 Tests and Invitations queries. Every query filters on company_id,
 	// except GetInvitationByTokenHash: a candidate has no company until their
 	// token names one.
 	// ---------- tests ----------
 	CreateTest(ctx context.Context, arg CreateTestParams) (Test, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	// ---------- code_case_results ----------
+	DeleteCaseResults(ctx context.Context, arg DeleteCaseResultsParams) error
 	DeleteDraftTest(ctx context.Context, arg DeleteDraftTestParams) (int64, error)
 	// Callers first load the question with its company_id.
 	DeleteOptions(ctx context.Context, questionID uuid.UUID) error
@@ -35,6 +40,7 @@ type Querier interface {
 	// Callers first load the question with its company_id.
 	DeleteTestCases(ctx context.Context, questionID uuid.UUID) error
 	DeleteTestModules(ctx context.Context, arg DeleteTestModulesParams) error
+	FinishSubmission(ctx context.Context, arg FinishSubmissionParams) (CodeSubmission, error)
 	GetCompany(ctx context.Context, id uuid.UUID) (GetCompanyRow, error)
 	GetInvitation(ctx context.Context, arg GetInvitationParams) (GetInvitationRow, error)
 	GetInvitationByTokenHash(ctx context.Context, tokenHash []byte) (GetInvitationByTokenHashRow, error)
@@ -46,6 +52,9 @@ type Querier interface {
 	GetQuestion(ctx context.Context, arg GetQuestionParams) (Question, error)
 	// Locks the token row so two concurrent refreshes cannot both rotate it.
 	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (GetRefreshTokenForUpdateRow, error)
+	GetSubmission(ctx context.Context, arg GetSubmissionParams) (CodeSubmission, error)
+	// Locks the row so a re-grade and a finishing job cannot interleave.
+	GetSubmissionForUpdate(ctx context.Context, arg GetSubmissionForUpdateParams) (CodeSubmission, error)
 	GetTest(ctx context.Context, arg GetTestParams) (Test, error)
 	// Locks the test row, so publishing and module changes cannot interleave.
 	GetTestForUpdate(ctx context.Context, arg GetTestForUpdateParams) (Test, error)
@@ -53,12 +62,15 @@ type Querier interface {
 	// company is not known until the user is found.
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserInCompany(ctx context.Context, arg GetUserInCompanyParams) (GetUserInCompanyRow, error)
+	InsertCaseResult(ctx context.Context, arg InsertCaseResultParams) error
 	InsertOption(ctx context.Context, arg InsertOptionParams) error
 	InsertRefreshToken(ctx context.Context, arg InsertRefreshTokenParams) error
 	InsertTestCase(ctx context.Context, arg InsertTestCaseParams) error
 	InsertTestModule(ctx context.Context, arg InsertTestModuleParams) (TestModule, error)
 	// True once `app migrate up` has created River's tables.
 	JobTablesExist(ctx context.Context) (bool, error)
+	LatestSubmission(ctx context.Context, arg LatestSubmissionParams) (CodeSubmission, error)
+	ListCaseResults(ctx context.Context, arg ListCaseResultsParams) ([]CodeCaseResult, error)
 	ListInvitations(ctx context.Context, arg ListInvitationsParams) ([]ListInvitationsRow, error)
 	// M3 Content Library queries. Every query that touches a company-owned row
 	// filters on company_id; options and test cases are reached through their
@@ -81,15 +93,25 @@ type Querier interface {
 	MarkInvitationSent(ctx context.Context, arg MarkInvitationSentParams) (Invitation, error)
 	MarkInvitationStarted(ctx context.Context, arg MarkInvitationStartedParams) (int64, error)
 	PublishTest(ctx context.Context, arg PublishTestParams) (Test, error)
+	// A re-grade: a new revision, queued, with the old result cleared.
+	RequeueSubmission(ctx context.Context, arg RequeueSubmissionParams) (CodeSubmission, error)
 	RevokeRefreshToken(ctx context.Context, arg RevokeRefreshTokenParams) error
 	RevokeUserRefreshTokens(ctx context.Context, arg RevokeUserRefreshTokensParams) error
+	// How many runs an answer has made and when the last one started, for the
+	// Run limits (10 per question per attempt, one every 5 s).
+	RunStats(ctx context.Context, arg RunStatsParams) (RunStatsRow, error)
 	SetInvitationError(ctx context.Context, arg SetInvitationErrorParams) error
 	SetInvitationToken(ctx context.Context, arg SetInvitationTokenParams) error
 	SetLastLogin(ctx context.Context, arg SetLastLoginParams) error
+	// Remembers the Judge0 batch, so a retried job polls it instead of running
+	// the code again.
+	SetSubmissionBatch(ctx context.Context, arg SetSubmissionBatchParams) (int64, error)
 	SetVerifyPending(ctx context.Context, arg SetVerifyPendingParams) (Question, error)
 	// Records a verify job's outcome only if the question has not changed since
 	// the job started (same revision, still pending).
 	SetVerifyResult(ctx context.Context, arg SetVerifyResultParams) (int64, error)
+	// Moves a queued (or retried running) submission to running at revision.
+	StartSubmission(ctx context.Context, arg StartSubmissionParams) (int64, error)
 	UpdateModule(ctx context.Context, arg UpdateModuleParams) (Module, error)
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (Question, error)
 	UpdateTest(ctx context.Context, arg UpdateTestParams) (Test, error)

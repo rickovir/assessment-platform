@@ -5,6 +5,7 @@ package server
 import (
 	"github.com/gin-gonic/gin"
 
+	"github.com/assessment-platform/api/internal/grading"
 	"github.com/assessment-platform/api/internal/health"
 	"github.com/assessment-platform/api/internal/identity"
 	"github.com/assessment-platform/api/internal/library"
@@ -77,6 +78,14 @@ func registerModules(v1 *gin.RouterGroup, d Deps) error {
 	}
 	testSvc := tests.NewService(tests.NewRepository(d.DB), libSvc, testJobs, TestOptions(d.Config))
 	tests.Register(v1, tests.NewHandler(testSvc), recruiter)
+
+	var gradeJobs grading.Enqueuer // nil interface when Deps.Jobs is nil (tests)
+	if d.Jobs != nil {
+		gradeJobs = d.Jobs
+	}
+	// M5 will call gradeSvc.SetScoreRecorder with its service here.
+	gradeSvc := grading.NewService(grading.NewRepository(d.DB), libSvc, gradeJobs)
+	grading.Register(v1, grading.NewHandler(gradeSvc), recruiter)
 	return nil
 }
 

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/assessment-platform/api/internal/execution"
+	"github.com/assessment-platform/api/internal/grading"
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/platform"
 	"github.com/assessment-platform/api/internal/server"
@@ -150,6 +151,10 @@ func worker(ctx context.Context, cfg platform.Config, logger *slog.Logger) error
 	libSvc := library.NewService(library.NewRepository(db), nil)
 	library.RegisterWorkers(workers, libSvc, runner)
 	tests.RegisterWorkers(workers, tests.NewService(tests.NewRepository(db), libSvc, nil, server.TestOptions(cfg)), mailer)
+	// M6 grades code; the worker never enqueues, so jobs is nil. M5 will
+	// call gradeSvc.SetScoreRecorder with its service here.
+	gradeSvc := grading.NewService(grading.NewRepository(db), libSvc, nil)
+	grading.RegisterWorkers(workers, gradeSvc, runner)
 	jobs, err := platform.NewJobs(db, cfg, workers, logger)
 	if err != nil {
 		return err
@@ -169,8 +174,8 @@ func worker(ctx context.Context, cfg platform.Config, logger *slog.Logger) error
 }
 
 // codeRunner is M2's Judge0 runner. Only the worker builds one. Without
-// JUDGE0_URL every run fails as an invalid request, so verify jobs record
-// an error the recruiter can read instead of retrying.
+// JUDGE0_URL every run fails as an invalid request, so verify and grading
+// jobs record an error the recruiter can read instead of retrying.
 func codeRunner(cfg platform.Config, logger *slog.Logger) (execution.CodeRunner, error) {
 	if cfg.Judge0URL == "" {
 		logger.Warn("JUDGE0_URL is not set: code runs will fail")
