@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Company struct {
@@ -18,6 +19,65 @@ type Company struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type Language struct {
+	ID          int32     `json:"id"`
+	Slug        string    `json:"slug"`
+	DisplayName string    `json:"display_name"`
+	Judge0ID    int32     `json:"judge0_id"`
+	MonacoMode  string    `json:"monaco_mode"`
+	Enabled     bool      `json:"enabled"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type Module struct {
+	ID           uuid.UUID     `json:"id"`
+	CompanyID    uuid.UUID     `json:"company_id"`
+	Type         string        `json:"type"`
+	Name         string        `json:"name"`
+	Complexity   string        `json:"complexity"`
+	TotalTimeSec int32         `json:"total_time_sec"`
+	Tags         []string      `json:"tags"`
+	Intro        string        `json:"intro"`
+	Settings     []byte        `json:"settings"`
+	CopiedFrom   uuid.NullUUID `json:"copied_from"`
+	CreatedBy    uuid.NullUUID `json:"created_by"`
+	LockedAt     *time.Time    `json:"locked_at"`
+	ArchivedAt   *time.Time    `json:"archived_at"`
+	CreatedAt    time.Time     `json:"created_at"`
+	UpdatedAt    time.Time     `json:"updated_at"`
+}
+
+type Question struct {
+	ID                  uuid.UUID   `json:"id"`
+	CompanyID           uuid.UUID   `json:"company_id"`
+	ModuleID            uuid.UUID   `json:"module_id"`
+	Position            int32       `json:"position"`
+	Body                string      `json:"body"`
+	ImageUrl            pgtype.Text `json:"image_url"`
+	MaxScore            float64     `json:"max_score"`
+	Explanation         string      `json:"explanation"`
+	Config              []byte      `json:"config"`
+	ReferenceSource     string      `json:"reference_source"`
+	ReferenceLanguageID pgtype.Int4 `json:"reference_language_id"`
+	CompareMode         string      `json:"compare_mode"`
+	CpuTimeMs           pgtype.Int4 `json:"cpu_time_ms"`
+	MemoryKb            pgtype.Int4 `json:"memory_kb"`
+	Revision            int32       `json:"revision"`
+	VerifyStatus        string      `json:"verify_status"`
+	VerifyResult        []byte      `json:"verify_result"`
+	VerifiedAt          *time.Time  `json:"verified_at"`
+	CreatedAt           time.Time   `json:"created_at"`
+	UpdatedAt           time.Time   `json:"updated_at"`
+}
+
+type QuestionOption struct {
+	ID         uuid.UUID `json:"id"`
+	QuestionID uuid.UUID `json:"question_id"`
+	Label      string    `json:"label"`
+	Body       string    `json:"body"`
+	IsCorrect  bool      `json:"is_correct"`
+}
+
 type RefreshToken struct {
 	ID        uuid.UUID  `json:"id"`
 	UserID    uuid.UUID  `json:"user_id"`
@@ -25,6 +85,16 @@ type RefreshToken struct {
 	ExpiresAt time.Time  `json:"expires_at"`
 	RevokedAt *time.Time `json:"revoked_at"`
 	CreatedAt time.Time  `json:"created_at"`
+}
+
+type TestCase struct {
+	ID             uuid.UUID `json:"id"`
+	QuestionID     uuid.UUID `json:"question_id"`
+	Position       int32     `json:"position"`
+	Stdin          string    `json:"stdin"`
+	ExpectedOutput string    `json:"expected_output"`
+	Weight         float64   `json:"weight"`
+	IsSample       bool      `json:"is_sample"`
 }
 
 type User struct {

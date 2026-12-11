@@ -24,6 +24,8 @@ tags:
     description: Platform endpoints shared by every module
   - name: M1 Identity
     description: Recruiter sign-in, session renewal and the current user
+  - name: M3 Library
+    description: Modules, questions, options, test cases, languages and Verify
 paths:
   /healthz:
     get:
@@ -112,6 +114,261 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Error" }
+  /api/v1/languages:
+    get:
+      operationId: listLanguages
+      summary: Enabled programming languages
+      tags: [M3 Library]
+      responses:
+        "200":
+          description: Languages, each with its Judge0 ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Language" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/modules:
+    get:
+      operationId: listModules
+      summary: Search the company's modules, newest first
+      tags: [M3 Library]
+      parameters:
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/ModuleType" } }
+        - { name: tag, in: query, description: Modules that carry this tag, schema: { type: string } }
+        - { name: q, in: query, description: Case-insensitive match on the name, schema: { type: string } }
+        - { name: archived, in: query, description: Include archived modules, schema: { type: boolean, default: false } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: One page of modules
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModulePage" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createModule
+      summary: Create an empty module
+      tags: [M3 Library]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateModuleRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Module" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/modules/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/ModuleId" }
+    get:
+      operationId: getModule
+      summary: One module
+      tags: [M3 Library]
+      responses:
+        "200":
+          description: The module
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Module" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateModule
+      summary: Edit a module's settings (409 when locked or archived)
+      tags: [M3 Library]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateModuleRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Module" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: archiveModule
+      summary: Archive a module (hidden from the library; tests that use it keep it)
+      tags: [M3 Library]
+      responses:
+        "204": { description: Archived }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/modules/{id}/copy:
+    parameters:
+      - { $ref: "#/components/parameters/ModuleId" }
+    post:
+      operationId: copyModule
+      summary: Copy a module with its questions, for example to edit a locked one
+      tags: [M3 Library]
+      responses:
+        "201":
+          description: The unlocked copy, named "Copy of ..."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Module" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/modules/{id}/questions:
+    parameters:
+      - { $ref: "#/components/parameters/ModuleId" }
+    get:
+      operationId: listQuestions
+      summary: A module's questions in order, answers included
+      tags: [M3 Library]
+      responses:
+        "200":
+          description: Questions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Question" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createQuestion
+      summary: Add a question at the end of a module (409 when locked)
+      tags: [M3 Library]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuestionInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Question" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/questions/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/QuestionId" }
+    get:
+      operationId: getQuestion
+      summary: One question, answers and test cases included
+      tags: [M3 Library]
+      responses:
+        "200":
+          description: The question
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Question" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateQuestion
+      summary: Edit a question (409 when its module is locked)
+      description: |
+        Absent fields stay as they are; `options` replaces every option.
+        Changing the reference solution, its language, the limits or the
+        compare mode resets verification to `unverified`.
+      tags: [M3 Library]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuestionInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Question" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteQuestion
+      summary: Remove a question (409 when its module is locked)
+      tags: [M3 Library]
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/questions/{id}/test-cases:
+    parameters:
+      - { $ref: "#/components/parameters/QuestionId" }
+    put:
+      operationId: replaceTestCases
+      summary: Replace a programming question's test cases
+      description: |
+        At most 20 cases (one sandbox batch). The question's max score
+        becomes the sum of the weights, and verification resets.
+      tags: [M3 Library]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cases]
+              properties:
+                cases:
+                  type: array
+                  maxItems: 20
+                  items: { $ref: "#/components/schemas/TestCaseInput" }
+      responses:
+        "200":
+          description: The question with its new cases
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Question" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/questions/{id}/verify:
+    parameters:
+      - { $ref: "#/components/parameters/QuestionId" }
+    post:
+      operationId: verifyQuestion
+      summary: Run the reference solution against every test case
+      description: |
+        Queues a verify job and returns at once with `verification.status`
+        `pending`. The worker runs the solution in the sandbox; poll
+        GET /questions/{id} until the status is `passed`, `failed` or
+        `error`. A module can be published only when every programming
+        question has passed.
+      tags: [M3 Library]
+      responses:
+        "202":
+          description: Verification queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Question" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -129,6 +386,26 @@ components:
       in: cookie
       name: ap_refresh
       description: Rotating refresh token, httpOnly, path /api/v1/auth
+  parameters:
+    ModuleId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    QuestionId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      description: next_cursor from the previous page
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
   headers:
     SessionCookies:
       description: Sets (or, on logout and failed refresh, clears) `ap_access` and `ap_refresh`
@@ -186,6 +463,202 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         slug: { type: string }
+    ModuleType:
+      type: string
+      enum: [mcq, programming]
+    Complexity:
+      type: string
+      enum: [easy, medium, complex]
+    Language:
+      type: object
+      required: [id, slug, display_name, judge0_id, monaco_mode]
+      properties:
+        id: { type: integer, description: "The platform's language ID (reference_language_id, allowed languages)" }
+        slug: { type: string, examples: [python] }
+        display_name: { type: string }
+        judge0_id: { type: integer, description: Judge0 language ID }
+        monaco_mode: { type: string }
+    ModuleSettings:
+      type: object
+      required: [shuffle_questions, shuffle_options, points]
+      properties:
+        shuffle_questions: { type: boolean }
+        shuffle_options: { type: boolean, description: Multiple choice only }
+        points:
+          type: object
+          description: Multiple choice only; defaults 1 / 0 / 0
+          required: [correct, wrong, blank]
+          properties:
+            correct: { type: number }
+            wrong: { type: number }
+            blank: { type: number }
+    Module:
+      type: object
+      required: [id, type, name, complexity, total_time_sec, tags, intro, settings, copied_from, locked_at, archived_at, question_count, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/ModuleType" }
+        name: { type: string }
+        complexity: { $ref: "#/components/schemas/Complexity" }
+        total_time_sec: { type: integer }
+        tags: { type: array, items: { type: string } }
+        intro: { type: string }
+        settings: { $ref: "#/components/schemas/ModuleSettings" }
+        copied_from: { type: [string, "null"], format: uuid }
+        locked_at:
+          type: [string, "null"]
+          format: date-time
+          description: Set when a published test uses the module; it then refuses edits
+        archived_at: { type: [string, "null"], format: date-time }
+        question_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ModulePage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Module" }
+        next_cursor: { type: [string, "null"], description: Pass as cursor for the next page; null on the last }
+    CreateModuleRequest:
+      type: object
+      required: [type, name]
+      properties:
+        type: { $ref: "#/components/schemas/ModuleType" }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        complexity: { $ref: "#/components/schemas/Complexity" }
+        total_time_sec: { type: integer, minimum: 60, maximum: 86400, default: 1800 }
+        tags: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } }
+        intro: { type: string, maxLength: 20000 }
+        settings: { $ref: "#/components/schemas/ModuleSettings" }
+    UpdateModuleRequest:
+      type: object
+      description: Absent fields stay as they are
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        complexity: { $ref: "#/components/schemas/Complexity" }
+        total_time_sec: { type: integer, minimum: 60, maximum: 86400 }
+        tags: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } }
+        intro: { type: string, maxLength: 20000 }
+        settings: { $ref: "#/components/schemas/ModuleSettings" }
+    QuestionOption:
+      type: object
+      required: [id, label, body, is_correct]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string, enum: [A, B, C, D, E] }
+        body: { type: string }
+        is_correct: { type: boolean }
+    TestCase:
+      type: object
+      required: [id, position, stdin, expected_output, weight, is_sample]
+      properties:
+        id: { type: string, format: uuid }
+        position: { type: integer }
+        stdin: { type: string }
+        expected_output: { type: string }
+        weight: { type: number }
+        is_sample: { type: boolean, description: Sample cases are shown to the candidate; hidden ones only pass or fail }
+    TestCaseInput:
+      type: object
+      properties:
+        stdin: { type: string, maxLength: 262144 }
+        expected_output: { type: string, maxLength: 262144 }
+        weight: { type: number, minimum: 0, maximum: 1000, description: 0 or absent means 1 }
+        is_sample: { type: boolean }
+    VerifyStatus:
+      type: string
+      enum: [unverified, pending, passed, failed, error]
+    VerifyCase:
+      type: object
+      required: [position, is_sample, status, time_ms, memory_kb, stdout, stderr, compile_output, message]
+      properties:
+        position: { type: integer }
+        is_sample: { type: boolean }
+        status:
+          type: string
+          enum: [accepted, wrong_answer, time_limit_exceeded, runtime_error, compilation_error]
+        time_ms: { type: integer }
+        memory_kb: { type: integer }
+        stdout: { type: string, description: Cut to 4 KB }
+        stderr: { type: string }
+        compile_output: { type: string }
+        message: { type: string }
+    Verification:
+      type: object
+      required: [status, verified_at, cases]
+      properties:
+        status: { $ref: "#/components/schemas/VerifyStatus" }
+        verified_at: { type: [string, "null"], format: date-time }
+        message: { type: string, description: Why the run could not complete (status error) }
+        cases:
+          type: array
+          items: { $ref: "#/components/schemas/VerifyCase" }
+    Question:
+      type: object
+      required: [id, module_id, type, position, body, image_url, max_score, explanation, options, starter_code, reference_source, reference_language_id, compare_mode, cpu_time_ms, memory_kb, test_cases, verification, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        module_id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/ModuleType" }
+        position: { type: integer }
+        body: { type: string }
+        image_url: { type: [string, "null"] }
+        max_score: { type: number, description: "Points for a correct option, or the sum of the test case weights" }
+        explanation: { type: string }
+        options:
+          type: array
+          items: { $ref: "#/components/schemas/QuestionOption" }
+        starter_code:
+          type: object
+          description: Starter source keyed by language slug
+          additionalProperties: { type: string }
+        reference_source: { type: string }
+        reference_language_id: { type: [integer, "null"] }
+        compare_mode: { $ref: "#/components/schemas/CompareMode" }
+        cpu_time_ms: { type: [integer, "null"], description: "null means the default 2,000 ms" }
+        memory_kb: { type: [integer, "null"], description: null means the default 64 MB }
+        test_cases:
+          type: array
+          items: { $ref: "#/components/schemas/TestCase" }
+        verification: { $ref: "#/components/schemas/Verification" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CompareMode:
+      type: string
+      enum: [trimmed, exact]
+      description: trimmed ignores trailing whitespace on each line and at the end
+    QuestionInput:
+      type: object
+      description: |
+        Multiple-choice questions take body, image_url, max_score,
+        explanation and options; programming questions take body,
+        image_url, explanation and the programming fields. Empty image_url,
+        0 for reference_language_id, cpu_time_ms or memory_kb clear them.
+      properties:
+        body: { type: string, maxLength: 50000 }
+        image_url: { type: string, maxLength: 2000 }
+        max_score: { type: number, minimum: 0, maximum: 1000 }
+        explanation: { type: string, maxLength: 20000 }
+        options:
+          type: array
+          maxItems: 5
+          description: Labelled A to E in this order; at most one correct
+          items:
+            type: object
+            required: [body]
+            properties:
+              body: { type: string, minLength: 1, maxLength: 5000 }
+              is_correct: { type: boolean }
+        starter_code:
+          type: object
+          additionalProperties: { type: string, maxLength: 65536 }
+        reference_source: { type: string, maxLength: 65536 }
+        reference_language_id: { type: integer }
+        compare_mode: { $ref: "#/components/schemas/CompareMode" }
+        cpu_time_ms: { type: integer, description: 0 (default) or 100 to 15000 }
+        memory_kb: { type: integer, description: 0 (default) or 2048 to 524288 }
     ErrorResponse:
       type: object
       required: [error]

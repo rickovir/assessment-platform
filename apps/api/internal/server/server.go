@@ -7,6 +7,7 @@ import (
 
 	"github.com/assessment-platform/api/internal/health"
 	"github.com/assessment-platform/api/internal/identity"
+	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/middleware"
 	"github.com/assessment-platform/api/internal/platform"
 )
@@ -60,5 +61,12 @@ func registerModules(v1 *gin.RouterGroup, d Deps) error {
 		return err
 	}
 	identity.Register(v1, identity.NewHandler(idSvc, d.Config.CookieSecure))
+	recruiter := identity.RequireRecruiter(idSvc)
+
+	var jobs library.Enqueuer // stays a nil interface when Deps.Jobs is nil (tests)
+	if d.Jobs != nil {
+		jobs = d.Jobs
+	}
+	library.Register(v1, library.NewHandler(library.NewService(library.NewRepository(d.DB), jobs)), recruiter)
 	return nil
 }

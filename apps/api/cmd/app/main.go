@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/assessment-platform/api/internal/execution"
+	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/platform"
 	"github.com/assessment-platform/api/internal/server"
 )
@@ -134,9 +136,13 @@ func worker(ctx context.Context, cfg platform.Config, logger *slog.Logger) error
 		return err
 	}
 
+	runner, err := codeRunner(cfg, logger)
+	if err != nil {
+		return err
+	}
 	workers := platform.NewWorkers()
-	// Modules register their workers here, for example:
-	//   grading.RegisterWorkers(workers, grading.WorkerDeps{...})
+	// Modules register their workers here.
+	library.RegisterWorkers(workers, library.NewService(library.NewRepository(db), nil), runner)
 	jobs, err := platform.NewJobs(db, cfg, workers, logger)
 	if err != nil {
 		return err
@@ -153,6 +159,27 @@ func worker(ctx context.Context, cfg platform.Config, logger *slog.Logger) error
 	stopCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	return jobs.Stop(stopCtx)
+}
+
+// codeRunner is M2's Judge0 runner. Only the worker builds one. Without
+// JUDGE0_URL every run fails as an invalid request, so verify jobs record
+// an error the recruiter can read instead of retrying.
+func codeRunner(cfg platform.Config, logger *slog.Logger) (execution.CodeRunner, error) {
+	if cfg.Judge0URL == "" {
+		logger.Warn("JUDGE0_URL is not set: code runs will fail")
+		return unconfiguredRunner{}, nil
+	}
+	return execution.NewJudge0(execution.Judge0Config{BaseURL: cfg.Judge0URL, APIKey: cfg.Judge0APIKey})
+}
+
+type unconfiguredRunner struct{}
+
+func (unconfiguredRunner) Submit(context.Context, execution.RunRequest) (execution.BatchID, error) {
+	return "", fmt.Errorf("%w: code execution is not configured (JUDGE0_URL is not set)", execution.ErrInvalidRequest)
+}
+
+func (unconfiguredRunner) Result(context.Context, execution.BatchID) (execution.RunResult, error) {
+	return execution.RunResult{}, execution.ErrNotFound
 }
 
 // healthcheck lets distroless containers (no curl) probe the API.

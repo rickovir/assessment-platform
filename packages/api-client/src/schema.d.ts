@@ -103,6 +103,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enabled programming languages */
+        get: operations["listLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the company's modules, newest first */
+        get: operations["listModules"];
+        put?: never;
+        /** Create an empty module */
+        post: operations["createModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/modules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        /** One module */
+        get: operations["getModule"];
+        put?: never;
+        post?: never;
+        /** Archive a module (hidden from the library; tests that use it keep it) */
+        delete: operations["archiveModule"];
+        options?: never;
+        head?: never;
+        /** Edit a module's settings (409 when locked or archived) */
+        patch: operations["updateModule"];
+        trace?: never;
+    };
+    "/api/v1/modules/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy a module with its questions, for example to edit a locked one */
+        post: operations["copyModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/modules/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        /** A module's questions in order, answers included */
+        get: operations["listQuestions"];
+        put?: never;
+        /** Add a question at the end of a module (409 when locked) */
+        post: operations["createQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        /** One question, answers and test cases included */
+        get: operations["getQuestion"];
+        put?: never;
+        post?: never;
+        /** Remove a question (409 when its module is locked) */
+        delete: operations["deleteQuestion"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a question (409 when its module is locked)
+         * @description Absent fields stay as they are; `options` replaces every option.
+         *     Changing the reference solution, its language, the limits or the
+         *     compare mode resets verification to `unverified`.
+         */
+        patch: operations["updateQuestion"];
+        trace?: never;
+    };
+    "/api/v1/questions/{id}/test-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a programming question's test cases
+         * @description At most 20 cases (one sandbox batch). The question's max score
+         *     becomes the sum of the weights, and verification resets.
+         */
+        put: operations["replaceTestCases"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questions/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the reference solution against every test case
+         * @description Queues a verify job and returns at once with `verification.status`
+         *     `pending`. The worker runs the solution in the sandbox; poll
+         *     GET /questions/{id} until the status is `passed`, `failed` or
+         *     `error`. A module can be published only when every programming
+         *     question has passed.
+         */
+        post: operations["verifyQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -158,6 +328,191 @@ export interface components {
             name: string;
             slug: string;
         };
+        /** @enum {string} */
+        ModuleType: "mcq" | "programming";
+        /** @enum {string} */
+        Complexity: "easy" | "medium" | "complex";
+        Language: {
+            /** @description The platform's language ID (reference_language_id, allowed languages) */
+            id: number;
+            /** @example python */
+            slug: string;
+            display_name: string;
+            /** @description Judge0 language ID */
+            judge0_id: number;
+            monaco_mode: string;
+        };
+        ModuleSettings: {
+            shuffle_questions: boolean;
+            /** @description Multiple choice only */
+            shuffle_options: boolean;
+            /** @description Multiple choice only; defaults 1 / 0 / 0 */
+            points: {
+                correct: number;
+                wrong: number;
+                blank: number;
+            };
+        };
+        Module: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ModuleType"];
+            name: string;
+            complexity: components["schemas"]["Complexity"];
+            total_time_sec: number;
+            tags: string[];
+            intro: string;
+            settings: components["schemas"]["ModuleSettings"];
+            /** Format: uuid */
+            copied_from: string | null;
+            /**
+             * Format: date-time
+             * @description Set when a published test uses the module; it then refuses edits
+             */
+            locked_at: string | null;
+            /** Format: date-time */
+            archived_at: string | null;
+            question_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ModulePage: {
+            items: components["schemas"]["Module"][];
+            /** @description Pass as cursor for the next page; null on the last */
+            next_cursor: string | null;
+        };
+        CreateModuleRequest: {
+            type: components["schemas"]["ModuleType"];
+            name: string;
+            complexity?: components["schemas"]["Complexity"];
+            /** @default 1800 */
+            total_time_sec: number;
+            tags?: string[];
+            intro?: string;
+            settings?: components["schemas"]["ModuleSettings"];
+        };
+        /** @description Absent fields stay as they are */
+        UpdateModuleRequest: {
+            name?: string;
+            complexity?: components["schemas"]["Complexity"];
+            total_time_sec?: number;
+            tags?: string[];
+            intro?: string;
+            settings?: components["schemas"]["ModuleSettings"];
+        };
+        QuestionOption: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            label: "A" | "B" | "C" | "D" | "E";
+            body: string;
+            is_correct: boolean;
+        };
+        TestCase: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            stdin: string;
+            expected_output: string;
+            weight: number;
+            /** @description Sample cases are shown to the candidate; hidden ones only pass or fail */
+            is_sample: boolean;
+        };
+        TestCaseInput: {
+            stdin?: string;
+            expected_output?: string;
+            /** @description 0 or absent means 1 */
+            weight?: number;
+            is_sample?: boolean;
+        };
+        /** @enum {string} */
+        VerifyStatus: "unverified" | "pending" | "passed" | "failed" | "error";
+        VerifyCase: {
+            position: number;
+            is_sample: boolean;
+            /** @enum {string} */
+            status: "accepted" | "wrong_answer" | "time_limit_exceeded" | "runtime_error" | "compilation_error";
+            time_ms: number;
+            memory_kb: number;
+            /** @description Cut to 4 KB */
+            stdout: string;
+            stderr: string;
+            compile_output: string;
+            message: string;
+        };
+        Verification: {
+            status: components["schemas"]["VerifyStatus"];
+            /** Format: date-time */
+            verified_at: string | null;
+            /** @description Why the run could not complete (status error) */
+            message?: string;
+            cases: components["schemas"]["VerifyCase"][];
+        };
+        Question: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            module_id: string;
+            type: components["schemas"]["ModuleType"];
+            position: number;
+            body: string;
+            image_url: string | null;
+            /** @description Points for a correct option, or the sum of the test case weights */
+            max_score: number;
+            explanation: string;
+            options: components["schemas"]["QuestionOption"][];
+            /** @description Starter source keyed by language slug */
+            starter_code: {
+                [key: string]: string;
+            };
+            reference_source: string;
+            reference_language_id: number | null;
+            compare_mode: components["schemas"]["CompareMode"];
+            /** @description null means the default 2,000 ms */
+            cpu_time_ms: number | null;
+            /** @description null means the default 64 MB */
+            memory_kb: number | null;
+            test_cases: components["schemas"]["TestCase"][];
+            verification: components["schemas"]["Verification"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /**
+         * @description trimmed ignores trailing whitespace on each line and at the end
+         * @enum {string}
+         */
+        CompareMode: "trimmed" | "exact";
+        /**
+         * @description Multiple-choice questions take body, image_url, max_score,
+         *     explanation and options; programming questions take body,
+         *     image_url, explanation and the programming fields. Empty image_url,
+         *     0 for reference_language_id, cpu_time_ms or memory_kb clear them.
+         */
+        QuestionInput: {
+            body?: string;
+            image_url?: string;
+            max_score?: number;
+            explanation?: string;
+            /** @description Labelled A to E in this order; at most one correct */
+            options?: {
+                body: string;
+                is_correct?: boolean;
+            }[];
+            starter_code?: {
+                [key: string]: string;
+            };
+            reference_source?: string;
+            reference_language_id?: number;
+            compare_mode?: components["schemas"]["CompareMode"];
+            /** @description 0 (default) or 100 to 15000 */
+            cpu_time_ms?: number;
+            /** @description 0 (default) or 2048 to 524288 */
+            memory_kb?: number;
+        };
         ErrorResponse: {
             error: {
                 /**
@@ -184,7 +539,13 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        ModuleId: string;
+        QuestionId: string;
+        /** @description next_cursor from the previous page */
+        Cursor: string;
+        Limit: number;
+    };
     requestBodies: never;
     headers: {
         /** @description Sets (or, on logout and failed refresh, clears) `ap_access` and `ap_refresh` */
@@ -311,6 +672,380 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    listLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Languages, each with its Judge0 ID */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Language"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    listModules: {
+        parameters: {
+            query?: {
+                type?: components["schemas"]["ModuleType"];
+                /** @description Modules that carry this tag */
+                tag?: string;
+                /** @description Case-insensitive match on the name */
+                q?: string;
+                /** @description Include archived modules */
+                archived?: boolean;
+                /** @description next_cursor from the previous page */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of modules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModulePage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    createModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            401: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The module */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    archiveModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    copyModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unlocked copy, named "Copy of ..." */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Questions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Question"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    createQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The question */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionInput"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    replaceTestCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cases: components["schemas"]["TestCaseInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The question with its new cases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    verifyQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verification queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
 }
