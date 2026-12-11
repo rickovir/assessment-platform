@@ -406,6 +406,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/code-submissions/{id}/regrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SubmissionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a programming submit again against the question's current test cases
+         * @description Clears the old result and queues a new revision for grading, for example after a test case was fixed or the sandbox failed (status error). When it is graded the candidate's answer and attempt totals are updated. Only a submit (not a run) that has finished grading can be re-graded.
+         */
+        post: operations["regradeSubmission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -772,6 +794,62 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        CodeSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            answer_id: string;
+            /** Format: uuid */
+            question_id: string;
+            language_id: number;
+            /** @enum {string} */
+            kind: "run" | "submit";
+            source: string;
+            /** @description A run's own input instead of the sample cases */
+            custom_stdin: string | null;
+            /** @enum {string} */
+            status: "queued" | "running" | "graded" | "error";
+            /** @description Sum of the weights of passed cases; null until graded */
+            score: number | null;
+            /** @description The question's max score (a run: the weights of the cases run) */
+            max_score: number | null;
+            /** @description Why grading failed (status error) */
+            error: string | null;
+            /** @description 1 for the first grading, one more for each re-grade */
+            revision: number;
+            /** Format: date-time */
+            graded_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description In run order; empty until graded */
+            cases: components["schemas"]["CodeCaseResult"][];
+        };
+        CodeCaseResult: {
+            /**
+             * Format: uuid
+             * @description The test case when graded; null for custom input
+             */
+            test_case_id: string | null;
+            position: number;
+            is_sample: boolean;
+            weight: number;
+            /**
+             * @description ran is a custom input that finished; it has no expected output
+             * @enum {string}
+             */
+            status: "accepted" | "wrong_answer" | "time_limit_exceeded" | "runtime_error" | "compilation_error" | "ran";
+            passed: boolean;
+            time_ms: number;
+            memory_kb: number;
+            /** @description Cut to 4 KB */
+            stdout: string;
+            /** @description Cut to 4 KB */
+            stderr: string;
+            /** @description Cut to 4 KB */
+            compile_output: string;
+            message: string;
+            truncated: boolean;
+        };
         InvitationPage: {
             items: components["schemas"]["Invitation"][];
             next_cursor: string | null;
@@ -825,6 +903,7 @@ export interface components {
         QuestionId: string;
         TestId: string;
         InvitationId: string;
+        SubmissionId: string;
         /** @description next_cursor from the previous page */
         Cursor: string;
         Limit: number;
@@ -1598,6 +1677,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    regradeSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SubmissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Re-grade queued; poll the attempt for the new score */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSubmission"];
                 };
             };
             401: components["responses"]["Error"];

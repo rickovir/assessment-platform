@@ -19,6 +19,45 @@ type Candidate struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type CodeCaseResult struct {
+	ID            uuid.UUID     `json:"id"`
+	CompanyID     uuid.UUID     `json:"company_id"`
+	SubmissionID  uuid.UUID     `json:"submission_id"`
+	TestCaseID    uuid.NullUUID `json:"test_case_id"`
+	Position      int32         `json:"position"`
+	IsSample      bool          `json:"is_sample"`
+	Weight        float64       `json:"weight"`
+	Judge0Token   string        `json:"judge0_token"`
+	Status        string        `json:"status"`
+	TimeMs        int32         `json:"time_ms"`
+	MemoryKb      int32         `json:"memory_kb"`
+	Stdout        string        `json:"stdout"`
+	Stderr        string        `json:"stderr"`
+	CompileOutput string        `json:"compile_output"`
+	Message       string        `json:"message"`
+	Truncated     bool          `json:"truncated"`
+}
+
+type CodeSubmission struct {
+	ID          uuid.UUID   `json:"id"`
+	CompanyID   uuid.UUID   `json:"company_id"`
+	AnswerID    uuid.UUID   `json:"answer_id"`
+	QuestionID  uuid.UUID   `json:"question_id"`
+	LanguageID  int32       `json:"language_id"`
+	Kind        string      `json:"kind"`
+	Source      string      `json:"source"`
+	CustomStdin pgtype.Text `json:"custom_stdin"`
+	Status      string      `json:"status"`
+	Score       *float64    `json:"score"`
+	MaxScore    *float64    `json:"max_score"`
+	Error       pgtype.Text `json:"error"`
+	BatchID     pgtype.Text `json:"batch_id"`
+	Revision    int32       `json:"revision"`
+	GradedAt    *time.Time  `json:"graded_at"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
 type Company struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name"`

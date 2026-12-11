@@ -28,6 +28,8 @@ tags:
     description: Modules, questions, options, test cases, languages and Verify
   - name: M4 Tests
     description: Tests, their modules, publishing, invitations and invitation emails
+  - name: M6 Grading
+    description: Re-grading programming submissions; candidates reach submissions through M5's /c/ paths
 paths:
   /healthz:
     get:
@@ -564,6 +566,28 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/code-submissions/{id}/regrade:
+    parameters:
+      - { $ref: "#/components/parameters/SubmissionId" }
+    post:
+      operationId: regradeSubmission
+      summary: Run a programming submit again against the question's current test cases
+      description: >-
+        Clears the old result and queues a new revision for grading, for example
+        after a test case was fixed or the sandbox failed (status error). When it
+        is graded the candidate's answer and attempt totals are updated. Only a
+        submit (not a run) that has finished grading can be re-graded.
+      tags: [M6 Grading]
+      responses:
+        "202":
+          description: Re-grade queued; poll the attempt for the new score
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSubmission" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -598,6 +622,11 @@ components:
       required: true
       schema: { type: string, format: uuid }
     InvitationId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SubmissionId:
       name: id
       in: path
       required: true
@@ -989,6 +1018,48 @@ components:
         completed_at: { type: [string, "null"], format: date-time }
         link: { type: [string, "null"], description: "The candidate's personal link; null when it was made under an earlier key (resend makes a new one)" }
         created_at: { type: string, format: date-time }
+    CodeSubmission:
+      type: object
+      required: [id, answer_id, question_id, language_id, kind, source, custom_stdin, status, score, max_score, error, revision, graded_at, created_at, cases]
+      properties:
+        id: { type: string, format: uuid }
+        answer_id: { type: string, format: uuid }
+        question_id: { type: string, format: uuid }
+        language_id: { type: integer }
+        kind: { type: string, enum: [run, submit] }
+        source: { type: string }
+        custom_stdin: { type: [string, "null"], description: A run's own input instead of the sample cases }
+        status: { type: string, enum: [queued, running, graded, error] }
+        score: { type: [number, "null"], description: Sum of the weights of passed cases; null until graded }
+        max_score: { type: [number, "null"], description: "The question's max score (a run: the weights of the cases run)" }
+        error: { type: [string, "null"], description: Why grading failed (status error) }
+        revision: { type: integer, description: "1 for the first grading, one more for each re-grade" }
+        graded_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        cases:
+          type: array
+          description: In run order; empty until graded
+          items: { $ref: "#/components/schemas/CodeCaseResult" }
+    CodeCaseResult:
+      type: object
+      required: [test_case_id, position, is_sample, weight, status, passed, time_ms, memory_kb, stdout, stderr, compile_output, message, truncated]
+      properties:
+        test_case_id: { type: [string, "null"], format: uuid, description: The test case when graded; null for custom input }
+        position: { type: integer }
+        is_sample: { type: boolean }
+        weight: { type: number }
+        status:
+          type: string
+          enum: [accepted, wrong_answer, time_limit_exceeded, runtime_error, compilation_error, ran]
+          description: ran is a custom input that finished; it has no expected output
+        passed: { type: boolean }
+        time_ms: { type: integer }
+        memory_kb: { type: integer }
+        stdout: { type: string, description: Cut to 4 KB }
+        stderr: { type: string, description: Cut to 4 KB }
+        compile_output: { type: string, description: Cut to 4 KB }
+        message: { type: string }
+        truncated: { type: boolean }
     InvitationPage:
       type: object
       required: [items, next_cursor]
