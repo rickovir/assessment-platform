@@ -10,6 +10,7 @@ import (
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/middleware"
 	"github.com/assessment-platform/api/internal/platform"
+	"github.com/assessment-platform/api/internal/tests"
 )
 
 // Deps are the shared services modules receive when they register routes.
@@ -67,6 +68,19 @@ func registerModules(v1 *gin.RouterGroup, d Deps) error {
 	if d.Jobs != nil {
 		jobs = d.Jobs
 	}
-	library.Register(v1, library.NewHandler(library.NewService(library.NewRepository(d.DB), jobs)), recruiter)
+	libSvc := library.NewService(library.NewRepository(d.DB), jobs)
+	library.Register(v1, library.NewHandler(libSvc), recruiter)
+
+	var testJobs tests.Enqueuer // nil interface when Deps.Jobs is nil (tests)
+	if d.Jobs != nil {
+		testJobs = d.Jobs
+	}
+	testSvc := tests.NewService(tests.NewRepository(d.DB), libSvc, testJobs, TestOptions(d.Config))
+	tests.Register(v1, tests.NewHandler(testSvc), recruiter)
 	return nil
+}
+
+// TestOptions are M4's settings from the config; the worker uses them too.
+func TestOptions(cfg platform.Config) tests.Options {
+	return tests.Options{WebBaseURL: cfg.WebBaseURL, InvitationKey: cfg.InvitationKey}
 }

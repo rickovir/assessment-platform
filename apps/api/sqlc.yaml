@@ -9,6 +9,7 @@ sql:
       - db/queries/platform
       - db/queries/identity
       - db/queries/library
+      - db/queries/tests
     gen:
       go:
         package: sqlc

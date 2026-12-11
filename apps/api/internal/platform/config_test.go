@@ -45,6 +45,7 @@ func TestConfigStringRedactsSecrets(t *testing.T) {
 func TestLoadConfigJWTKeys(t *testing.T) {
 	t.Setenv("APP_ENV", "prod")
 	t.Setenv("DATABASE_URL", "postgres://x@db/app")
+	t.Setenv("INVITATION_KEY", strings.Repeat("i", 32))
 
 	t.Setenv("JWT_KEYS", "")
 	_, err := LoadConfig()
@@ -62,4 +63,32 @@ func TestLoadConfigJWTKeys(t *testing.T) {
 	assert.True(t, c.CookieSecure, "cookies are Secure outside dev and test")
 	assert.Equal(t, 15*time.Minute, c.AccessTokenTTL)
 	assert.NotContains(t, c.String(), strings.Repeat("a", 40))
+}
+
+func TestLoadConfigInvitationSettings(t *testing.T) {
+	t.Setenv("APP_ENV", "dev")
+	c, err := LoadConfig()
+	require.NoError(t, err)
+	assert.Equal(t, "http://localhost:3000", c.WebBaseURL)
+	assert.Equal(t, devInvitationKey, string(c.InvitationKey))
+
+	t.Setenv("WEB_BASE_URL", "https://assess.example.com/")
+	c, err = LoadConfig()
+	require.NoError(t, err)
+	assert.Equal(t, "https://assess.example.com", c.WebBaseURL, "trailing slash dropped")
+
+	t.Setenv("WEB_BASE_URL", "assess.example.com")
+	_, err = LoadConfig()
+	assert.ErrorContains(t, err, "WEB_BASE_URL must be an http or https URL")
+
+	t.Setenv("WEB_BASE_URL", "")
+	t.Setenv("APP_ENV", "prod")
+	t.Setenv("DATABASE_URL", "postgres://x@db/app")
+	t.Setenv("JWT_KEYS", "k1:"+strings.Repeat("a", 32))
+	t.Setenv("INVITATION_KEY", "")
+	_, err = LoadConfig()
+	assert.ErrorContains(t, err, "INVITATION_KEY is required")
+	t.Setenv("INVITATION_KEY", "short")
+	_, err = LoadConfig()
+	assert.ErrorContains(t, err, "INVITATION_KEY must be at least 32 bytes")
 }

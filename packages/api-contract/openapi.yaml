@@ -26,6 +26,8 @@ tags:
     description: Recruiter sign-in, session renewal and the current user
   - name: M3 Library
     description: Modules, questions, options, test cases, languages and Verify
+  - name: M4 Tests
+    description: Tests, their modules, publishing, invitations and invitation emails
 paths:
   /healthz:
     get:
@@ -369,6 +371,199 @@ paths:
         "409": { $ref: "#/components/responses/Error" }
         "422": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/tests:
+    get:
+      operationId: listTests
+      summary: The company's tests, newest first
+      tags: [M4 Tests]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/TestStatus" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: One page of tests
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestPage" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createTest
+      summary: Create a draft test with its modules
+      tags: [M4 Tests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTestRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/tests/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/TestId" }
+    get:
+      operationId: getTest
+      summary: One test with its modules and invitation counts
+      tags: [M4 Tests]
+      responses:
+        "200":
+          description: The test
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateTest
+      summary: Edit a test (once published only name, intro and deadline)
+      description: Moving the deadline of a closed test reopens it.
+      tags: [M4 Tests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTestRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteTest
+      summary: Delete a draft (409 once published)
+      tags: [M4 Tests]
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/tests/{id}/modules:
+    parameters:
+      - { $ref: "#/components/parameters/TestId" }
+    put:
+      operationId: setTestModules
+      summary: Replace a draft's modules, in order (409 once published)
+      tags: [M4 Tests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [modules]
+              properties:
+                modules:
+                  type: array
+                  maxItems: 20
+                  items: { $ref: "#/components/schemas/TestModuleInput" }
+      responses:
+        "200":
+          description: The test with its new modules
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/tests/{id}/publish:
+    parameters:
+      - { $ref: "#/components/parameters/TestId" }
+    post:
+      operationId: publishTest
+      summary: Publish a draft and lock its modules
+      description: |
+        Checks the deadline and the modules, then locks every module (M3).
+        When a module is not ready the test stays a draft and the 422 lists
+        each problem in `fields`, keyed `modules.<n>.questions.<m>` (1-based).
+        Publishing an open test returns it unchanged.
+      tags: [M4 Tests]
+      responses:
+        "200":
+          description: The open test
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/tests/{id}/invitations:
+    parameters:
+      - { $ref: "#/components/parameters/TestId" }
+    get:
+      operationId: listInvitations
+      summary: A test's invitations, newest first, each with its link
+      tags: [M4 Tests]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/InvitationStatus" } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: One page of invitations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationPage" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: inviteCandidates
+      summary: Invite candidates from pasted emails or a CSV (409 unless the test is open)
+      description: |
+        `emails` takes addresses separated by commas, semicolons, spaces or
+        new lines ("Ann Lee <ann@example.com>" keeps the name). `csv` takes
+        the text of a CSV file with an `email` column and an optional `name`
+        column (without a header: email, then name). At most 500 addresses.
+        Each new address gets an invitation and a queued email; invalid,
+        repeated and already-invited addresses come back in `skipped`.
+      tags: [M4 Tests]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InviteRequest" }
+      responses:
+        "201":
+          description: Invitations created and emails queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InviteResult" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/invitations/{id}/resend:
+    parameters:
+      - { $ref: "#/components/parameters/InvitationId" }
+    post:
+      operationId: resendInvitation
+      summary: Send the invitation email again, with the same link
+      tags: [M4 Tests]
+      responses:
+        "202":
+          description: Email queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invitation" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -393,6 +588,16 @@ components:
       required: true
       schema: { type: string, format: uuid }
     QuestionId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TestId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InvitationId:
       name: id
       in: path
       required: true
@@ -659,6 +864,159 @@ components:
         compare_mode: { $ref: "#/components/schemas/CompareMode" }
         cpu_time_ms: { type: integer, description: 0 (default) or 100 to 15000 }
         memory_kb: { type: integer, description: 0 (default) or 2048 to 524288 }
+    TestStatus:
+      type: string
+      enum: [draft, open, closed]
+      description: closed = published and the deadline has passed
+    Test:
+      type: object
+      required: [id, name, intro, deadline_at, sequential, status, published_at, module_count, invitation_count, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        intro: { type: string }
+        deadline_at: { type: string, format: date-time }
+        sequential: { type: boolean, description: Modules must be taken in order }
+        status: { $ref: "#/components/schemas/TestStatus" }
+        published_at: { type: [string, "null"], format: date-time }
+        module_count: { type: integer }
+        invitation_count: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    TestPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Test" }
+        next_cursor: { type: [string, "null"] }
+    TestModule:
+      type: object
+      required: [id, module_id, position, time_limit_sec, passing_grade, allowed_language_ids, module]
+      properties:
+        id: { type: string, format: uuid }
+        module_id: { type: string, format: uuid }
+        position: { type: integer }
+        time_limit_sec: { type: integer }
+        passing_grade: { type: number, description: Percent of the module's max points needed to pass }
+        allowed_language_ids:
+          type: array
+          items: { type: integer }
+          description: Language IDs (GET /languages); empty for multiple choice
+        module:
+          type: object
+          description: The library module, read through M3
+          required: [name, type, question_count, total_time_sec, locked_at, archived_at]
+          properties:
+            name: { type: string }
+            type: { $ref: "#/components/schemas/ModuleType" }
+            question_count: { type: integer }
+            total_time_sec: { type: integer }
+            locked_at: { type: [string, "null"], format: date-time }
+            archived_at: { type: [string, "null"], format: date-time }
+    TestDetail:
+      allOf:
+        - { $ref: "#/components/schemas/Test" }
+        - type: object
+          required: [modules, invitations]
+          properties:
+            modules:
+              type: array
+              items: { $ref: "#/components/schemas/TestModule" }
+            invitations:
+              type: object
+              description: Invitation counts by status
+              required: [pending, sent, started, completed]
+              properties:
+                pending: { type: integer }
+                sent: { type: integer }
+                started: { type: integer }
+                completed: { type: integer }
+    TestModuleInput:
+      type: object
+      required: [module_id]
+      properties:
+        module_id: { type: string, format: uuid }
+        time_limit_sec: { type: integer, minimum: 0, maximum: 86400, description: "0 or absent: the module's total time; else 60 to 86400" }
+        passing_grade: { type: number, minimum: 0, maximum: 100, default: 50 }
+        allowed_language_ids:
+          type: array
+          items: { type: integer }
+          description: Programming modules; absent means every enabled language. Multiple choice takes none.
+    CreateTestRequest:
+      type: object
+      required: [name, deadline_at]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        intro: { type: string, maxLength: 20000 }
+        deadline_at: { type: string, format: date-time, description: Must be in the future }
+        sequential: { type: boolean, default: false }
+        modules:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/TestModuleInput" }
+    UpdateTestRequest:
+      type: object
+      description: Absent fields stay as they are. Once published only name, intro and deadline_at change.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        intro: { type: string, maxLength: 20000 }
+        deadline_at: { type: string, format: date-time }
+        sequential: { type: boolean }
+    InvitationStatus:
+      type: string
+      enum: [pending, sent, started, completed]
+      description: pending = email queued; started and completed come from the candidate runner
+    Invitation:
+      type: object
+      required: [id, test_id, candidate, status, sent_at, send_count, last_error, started_at, completed_at, link, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        test_id: { type: string, format: uuid }
+        candidate:
+          type: object
+          required: [id, email, name]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            name: { type: string }
+        status: { $ref: "#/components/schemas/InvitationStatus" }
+        sent_at: { type: [string, "null"], format: date-time, description: Last time the email was delivered to the mail server }
+        send_count: { type: integer }
+        last_error: { type: [string, "null"], description: Why the last send failed; cleared on success }
+        started_at: { type: [string, "null"], format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+        link: { type: [string, "null"], description: "The candidate's personal link; null when it was made under an earlier key (resend makes a new one)" }
+        created_at: { type: string, format: date-time }
+    InvitationPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Invitation" }
+        next_cursor: { type: [string, "null"] }
+    InviteRequest:
+      type: object
+      properties:
+        emails: { type: string, maxLength: 100000, description: Pasted addresses }
+        csv: { type: string, maxLength: 1000000, description: Text of a CSV file }
+    InviteResult:
+      type: object
+      required: [invited, skipped]
+      properties:
+        invited:
+          type: array
+          items: { $ref: "#/components/schemas/Invitation" }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [email, reason]
+            properties:
+              email: { type: string }
+              reason: { type: string, examples: [not a valid email address, listed more than once, already invited to this test] }
     ErrorResponse:
       type: object
       required: [error]

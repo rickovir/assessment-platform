@@ -12,20 +12,32 @@ import (
 
 type Querier interface {
 	ArchiveModule(ctx context.Context, arg ArchiveModuleParams) (Module, error)
+	CountInvitationsByStatus(ctx context.Context, arg CountInvitationsByStatusParams) ([]CountInvitationsByStatusRow, error)
 	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int32, error)
 	// M1 Identity queries. Reads of company-owned rows always filter on company_id.
 	CreateCompany(ctx context.Context, arg CreateCompanyParams) (CreateCompanyRow, error)
+	// Returns no row when the candidate is already invited to the test.
+	CreateInvitation(ctx context.Context, arg CreateInvitationParams) (Invitation, error)
 	// ---------- modules ----------
 	CreateModule(ctx context.Context, arg CreateModuleParams) (Module, error)
 	// ---------- questions ----------
 	CreateQuestion(ctx context.Context, arg CreateQuestionParams) (Question, error)
+	// M4 Tests and Invitations queries. Every query filters on company_id,
+	// except GetInvitationByTokenHash: a candidate has no company until their
+	// token names one.
+	// ---------- tests ----------
+	CreateTest(ctx context.Context, arg CreateTestParams) (Test, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	DeleteDraftTest(ctx context.Context, arg DeleteDraftTestParams) (int64, error)
 	// Callers first load the question with its company_id.
 	DeleteOptions(ctx context.Context, questionID uuid.UUID) error
 	DeleteQuestion(ctx context.Context, arg DeleteQuestionParams) (int64, error)
 	// Callers first load the question with its company_id.
 	DeleteTestCases(ctx context.Context, questionID uuid.UUID) error
+	DeleteTestModules(ctx context.Context, arg DeleteTestModulesParams) error
 	GetCompany(ctx context.Context, id uuid.UUID) (GetCompanyRow, error)
+	GetInvitation(ctx context.Context, arg GetInvitationParams) (GetInvitationRow, error)
+	GetInvitationByTokenHash(ctx context.Context, tokenHash []byte) (GetInvitationByTokenHashRow, error)
 	GetLanguage(ctx context.Context, id int32) (GetLanguageRow, error)
 	GetModule(ctx context.Context, arg GetModuleParams) (Module, error)
 	// Locks the module row, so an edit and LockModule cannot interleave: an edit
@@ -34,6 +46,9 @@ type Querier interface {
 	GetQuestion(ctx context.Context, arg GetQuestionParams) (Question, error)
 	// Locks the token row so two concurrent refreshes cannot both rotate it.
 	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (GetRefreshTokenForUpdateRow, error)
+	GetTest(ctx context.Context, arg GetTestParams) (Test, error)
+	// Locks the test row, so publishing and module changes cannot interleave.
+	GetTestForUpdate(ctx context.Context, arg GetTestForUpdateParams) (Test, error)
 	// Sign-in only: the one lookup that is not company-scoped, because the
 	// company is not known until the user is found.
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
@@ -41,8 +56,10 @@ type Querier interface {
 	InsertOption(ctx context.Context, arg InsertOptionParams) error
 	InsertRefreshToken(ctx context.Context, arg InsertRefreshTokenParams) error
 	InsertTestCase(ctx context.Context, arg InsertTestCaseParams) error
+	InsertTestModule(ctx context.Context, arg InsertTestModuleParams) (TestModule, error)
 	// True once `app migrate up` has created River's tables.
 	JobTablesExist(ctx context.Context) (bool, error)
+	ListInvitations(ctx context.Context, arg ListInvitationsParams) ([]ListInvitationsRow, error)
 	// M3 Content Library queries. Every query that touches a company-owned row
 	// filters on company_id; options and test cases are reached through their
 	// question's company_id.
@@ -54,9 +71,20 @@ type Querier interface {
 	ListQuestions(ctx context.Context, arg ListQuestionsParams) ([]Question, error)
 	// ---------- test cases ----------
 	ListTestCases(ctx context.Context, arg ListTestCasesParams) ([]TestCase, error)
+	// ---------- test modules ----------
+	ListTestModules(ctx context.Context, arg ListTestModulesParams) ([]TestModule, error)
+	// status: draft, open (published, deadline ahead) or closed (published,
+	// deadline passed), compared with now so the database clock never decides.
+	ListTests(ctx context.Context, arg ListTestsParams) ([]ListTestsRow, error)
 	LockModule(ctx context.Context, arg LockModuleParams) (Module, error)
+	MarkInvitationCompleted(ctx context.Context, arg MarkInvitationCompletedParams) (int64, error)
+	MarkInvitationSent(ctx context.Context, arg MarkInvitationSentParams) (Invitation, error)
+	MarkInvitationStarted(ctx context.Context, arg MarkInvitationStartedParams) (int64, error)
+	PublishTest(ctx context.Context, arg PublishTestParams) (Test, error)
 	RevokeRefreshToken(ctx context.Context, arg RevokeRefreshTokenParams) error
 	RevokeUserRefreshTokens(ctx context.Context, arg RevokeUserRefreshTokensParams) error
+	SetInvitationError(ctx context.Context, arg SetInvitationErrorParams) error
+	SetInvitationToken(ctx context.Context, arg SetInvitationTokenParams) error
 	SetLastLogin(ctx context.Context, arg SetLastLoginParams) error
 	SetVerifyPending(ctx context.Context, arg SetVerifyPendingParams) (Question, error)
 	// Records a verify job's outcome only if the question has not changed since
@@ -64,6 +92,10 @@ type Querier interface {
 	SetVerifyResult(ctx context.Context, arg SetVerifyResultParams) (int64, error)
 	UpdateModule(ctx context.Context, arg UpdateModuleParams) (Module, error)
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (Question, error)
+	UpdateTest(ctx context.Context, arg UpdateTestParams) (Test, error)
+	// ---------- candidates and invitations ----------
+	// Keeps an existing name unless it is empty.
+	UpsertCandidate(ctx context.Context, arg UpsertCandidateParams) (Candidate, error)
 }
 
 var _ Querier = (*Queries)(nil)

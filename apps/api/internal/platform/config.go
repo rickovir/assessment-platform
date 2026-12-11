@@ -5,6 +5,7 @@ package platform
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -49,6 +50,13 @@ type Config struct {
 	// Only the worker reads them; the API never talks to Judge0.
 	Judge0URL    string
 	Judge0APIKey string
+
+	// WebBaseURL is where candidates open their links (M4): links are
+	// WebBaseURL + "/t/" + token.
+	WebBaseURL string
+	// InvitationKey signs invitation tokens (M4). Changing it changes every
+	// link the server rebuilds; links already sent keep working.
+	InvitationKey []byte
 }
 
 // JWTKey is one HMAC key, named by the token header's kid.
@@ -62,6 +70,9 @@ const minJWTSecretBytes = 32
 
 // devJWTKeys is used only when APP_ENV is dev or test and JWT_KEYS is unset.
 const devJWTKeys = "dev:insecure-development-signing-key-change-me" //nolint:gosec // local dev key
+
+// devInvitationKey is used only when APP_ENV is dev or test and INVITATION_KEY is unset.
+const devInvitationKey = "insecure-development-invitation-key-change-me" //nolint:gosec // local dev key
 
 // devDatabaseURL matches infra/docker-compose.yml; never used outside dev and test.
 const devDatabaseURL = "postgres://app:app@localhost:5432/app?sslmode=disable" //nolint:gosec // local dev credentials
@@ -82,6 +93,7 @@ func LoadConfig() (Config, error) {
 		MailFrom:        env("MAIL_FROM", "Assessment Platform <no-reply@localhost>"),
 		Judge0URL:       os.Getenv("JUDGE0_URL"),
 		Judge0APIKey:    os.Getenv("JUDGE0_API_KEY"),
+		WebBaseURL:      strings.TrimRight(env("WEB_BASE_URL", "http://localhost:3000"), "/"),
 		DBConnectWithin: 30 * time.Second,
 		ShutdownTimeout: 30 * time.Second,
 	}
@@ -113,6 +125,21 @@ func LoadConfig() (Config, error) {
 	}
 	c.JWTKeys = keys
 
+	invKey := os.Getenv("INVITATION_KEY")
+	if invKey == "" && (c.Env == "dev" || c.Env == "test") {
+		invKey = devInvitationKey
+	}
+	switch {
+	case invKey == "":
+		errs = append(errs, errors.New("INVITATION_KEY is required when APP_ENV is not dev or test (32+ random bytes)"))
+	case len(invKey) < minJWTSecretBytes:
+		errs = append(errs, fmt.Errorf("INVITATION_KEY must be at least %d bytes", minJWTSecretBytes))
+	}
+	c.InvitationKey = []byte(invKey)
+	if u, err := url.Parse(c.WebBaseURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		errs = append(errs, fmt.Errorf("WEB_BASE_URL must be an http or https URL, got %q", c.WebBaseURL))
+	}
+
 	if c.DatabaseURL == "" {
 		if c.Env == "dev" || c.Env == "test" {
 			c.DatabaseURL = devDatabaseURL
@@ -140,10 +167,10 @@ func (c Config) String() string {
 	for i, k := range c.JWTKeys {
 		kids[i] = k.ID
 	}
-	return fmt.Sprintf("env=%s http=%s db=%s smtp=%s:%d smtp_user=%s smtp_password=%s workers=%d jwt_kids=%s judge0=%s judge0_key=%s",
+	return fmt.Sprintf("env=%s http=%s db=%s smtp=%s:%d smtp_user=%s smtp_password=%s workers=%d jwt_kids=%s judge0=%s judge0_key=%s web=%s",
 		c.Env, c.HTTPAddr, RedactURL(c.DatabaseURL), c.SMTPHost, c.SMTPPort,
 		c.SMTPUsername, redact(c.SMTPPassword), c.WorkerConcurrency, strings.Join(kids, ","),
-		RedactURL(c.Judge0URL), redact(c.Judge0APIKey))
+		RedactURL(c.Judge0URL), redact(c.Judge0APIKey), c.WebBaseURL)
 }
 
 // IsDev reports whether the app runs in local development.
