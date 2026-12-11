@@ -33,6 +33,7 @@ make dev
 | `make lint` | golangci-lint, ESLint, OpenAPI lint, migration name check |
 | `make migration MODULE=3 NAME=modules` | Create a migration pair for a module |
 | `make migrate` / `make migrate-down N=1` | Apply or roll back migrations |
+| `make seed COMPANY="Acme" EMAIL=ann@acme.test` | Create a company and its first recruiter (prints a generated password; or pass `PASSWORD=`) |
 | `make reset-db` | Drop the local database volume and start fresh |
 
 Run `make` with no target for the full list.
@@ -46,6 +47,7 @@ app migrate up            River schema, then module migrations
 app migrate down [N|all]  roll back module migrations
 app migrate version
 app migrate force VERSION after fixing a failed migration
+app seed company --name NAME --admin-email EMAIL [--admin-name NAME] [--slug SLUG]
 ```
 
 ## Conventions
@@ -54,6 +56,7 @@ app migrate force VERSION after fixing a failed migration
 - **Jobs**: enqueue with `jobs.InsertTx(ctx, tx, args, nil)` inside `db.InTx` so the job exists only if the data does. Register workers in `cmd/app/main.go`.
 - **Contract first**: add the path to `packages/api-contract/openapi.yaml`, run `make gen`, commit the generated files. CI fails on stale generated code.
 - **Migrations**: `<UTC timestamp>_m<N>_<name>.up.sql` plus a `.down.sql` (see `docs/adr/0001-migration-naming.md`).
+- **Company scope (M1)**: recruiter routes go behind `identity.RequireRecruiter(svc)`; repositories read the company with `identity.CompanyFromContext(ctx)`, never from the request. Every module's integration tests call `identitytest.AssertCompanyIsolation`.
 - **Module boundaries**: each module is one package under `apps/api/internal/`; it writes only its own tables and calls other modules through their interfaces.
 
 ## CI

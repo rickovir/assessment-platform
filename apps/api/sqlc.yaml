@@ -7,6 +7,7 @@ sql:
     # One folder per module; sqlc does not recurse, so each module adds its folder here.
     queries:
       - db/queries/platform
+      - db/queries/identity
     gen:
       go:
         package: sqlc
@@ -23,3 +24,8 @@ sql:
             go_type: github.com/google/uuid.NullUUID
           - db_type: timestamptz
             go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true

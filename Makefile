@@ -13,6 +13,8 @@ API      := apps/api
 WEB      := apps/web
 COMPOSE  := docker compose -f infra/docker-compose.yml
 PNPM     ?= pnpm
+# go test flags; on Windows without a working cgo toolchain use GOTESTFLAGS= CGO_ENABLED=0
+GOTESTFLAGS ?= -race
 APP      := cd $(API) && go run ./cmd/app
 SQLC_IMG := sqlc/sqlc:1.31.1
 LINT_IMG := golangci/golangci-lint:v2.16.0
@@ -77,6 +79,11 @@ migration: ## Create a migration pair: make migration MODULE=3 NAME=modules
 	  printf -- '-- M$(MODULE): $(NAME)\n' > $$base.up.sql; printf -- '-- M$(MODULE): undo $(NAME)\n' > $$base.down.sql; \
 	  echo "created $$base.up.sql and .down.sql"
 
+.PHONY: seed
+seed: ## Create a company and its first recruiter: make seed COMPANY="Acme" EMAIL=ann@acme.test [PASSWORD=...]
+	@test -n "$(COMPANY)" -a -n "$(EMAIL)" || { echo 'usage: make seed COMPANY="Acme" EMAIL=ann@acme.test [PASSWORD=...]'; exit 1; }
+	@SEED_PASSWORD="$(PASSWORD)" $(APP) seed company --name "$(COMPANY)" --admin-email "$(EMAIL)"
+
 # ---------- code generation ----------
 
 .PHONY: gen gen-sql gen-client
@@ -101,7 +108,7 @@ check-gen: gen ## Fail if generated code differs from what is committed
 test: test-api test-web ## Run every test and type check
 
 test-api: ## Go unit and integration tests (integration tests start Postgres with testcontainers)
-	@cd $(API) && go test -race -count=1 ./...
+	@cd $(API) && go test $(GOTESTFLAGS) -count=1 ./...
 
 test-web: ## Type-check the web app and the API client
 	@$(PNPM) -r --if-present typecheck

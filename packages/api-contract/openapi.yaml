@@ -14,9 +14,16 @@ info:
 servers:
   - url: /
     description: Same origin (the web app proxies /api and /healthz to the API)
+# Recruiter endpoints need an access token, as a Bearer header or the
+# ap_access cookie. Public endpoints override this with `security: []`.
+security:
+  - bearerAuth: []
+  - accessCookie: []
 tags:
   - name: M0 Foundation
     description: Platform endpoints shared by every module
+  - name: M1 Identity
+    description: Recruiter sign-in, session renewal and the current user
 paths:
   /healthz:
     get:
@@ -35,7 +42,97 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HealthResponse" }
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in with email and password
+      description: |
+        Returns an access token (15 minutes) and sets two httpOnly cookies:
+        `ap_access` (the same access token, path `/`) and `ap_refresh`
+        (a rotating refresh token, path `/api/v1/auth`). Limited to 10
+        attempts per minute per client IP.
+      tags: [M1 Identity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Signed in
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SessionCookies" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthSession" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Rotate the refresh cookie and issue a new access token
+      description: |
+        Reads the `ap_refresh` cookie, revokes it and sets a new one with a
+        new `ap_access` cookie. A missing, expired or revoked refresh token
+        returns 401 and clears both cookies.
+      tags: [M1 Identity]
+      security: [{ refreshCookie: [] }]
+      responses:
+        "200":
+          description: Session renewed
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SessionCookies" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthSession" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Revoke the refresh token and clear the session cookies
+      description: Always succeeds, also when no session cookie is sent.
+      tags: [M1 Identity]
+      security: []
+      responses:
+        "204":
+          description: Signed out
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/SessionCookies" }
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: The signed-in recruiter and their company
+      tags: [M1 Identity]
+      responses:
+        "200":
+          description: Current user and company
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Error" }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from login or refresh, valid 15 minutes
+    accessCookie:
+      type: apiKey
+      in: cookie
+      name: ap_access
+      description: The same access token as an httpOnly cookie, sent by the web app
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: ap_refresh
+      description: Rotating refresh token, httpOnly, path /api/v1/auth
+  headers:
+    SessionCookies:
+      description: Sets (or, on logout and failed refresh, clears) `ap_access` and `ap_refresh`
+      schema: { type: string }
   schemas:
     HealthResponse:
       type: object
@@ -53,6 +150,42 @@ components:
       example:
         status: ok
         checks: { db: ok, jobs: ok }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 72 }
+    AuthSession:
+      type: object
+      required: [access_token, token_type, expires_in, user, company]
+      properties:
+        access_token: { type: string, description: JWT; also set as the ap_access cookie }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer, description: Seconds until the access token expires }
+        user: { $ref: "#/components/schemas/User" }
+        company: { $ref: "#/components/schemas/Company" }
+    Me:
+      type: object
+      required: [user, company]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        company: { $ref: "#/components/schemas/Company" }
+    User:
+      type: object
+      required: [id, email, name]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: string }
+        last_login_at: { type: [string, "null"], format: date-time }
+    Company:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
     ErrorResponse:
       type: object
       required: [error]

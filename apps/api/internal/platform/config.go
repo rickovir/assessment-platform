@@ -35,7 +35,28 @@ type Config struct {
 	SMTPUsername string
 	SMTPPassword string
 	MailFrom     string
+
+	// JWTKeys sign and verify access tokens. The first key signs; every key
+	// verifies, so a key is rotated by putting a new one first and removing
+	// the old one after AccessTokenTTL.
+	JWTKeys         []JWTKey
+	AccessTokenTTL  time.Duration
+	RefreshTokenTTL time.Duration
+	// CookieSecure marks session cookies Secure (HTTPS only).
+	CookieSecure bool
 }
+
+// JWTKey is one HMAC key, named by the token header's kid.
+type JWTKey struct {
+	ID     string
+	Secret []byte
+}
+
+// minJWTSecretBytes is the HS256 key length: shorter keys are refused.
+const minJWTSecretBytes = 32
+
+// devJWTKeys is used only when APP_ENV is dev or test and JWT_KEYS is unset.
+const devJWTKeys = "dev:insecure-development-signing-key-change-me" //nolint:gosec // local dev key
 
 // devDatabaseURL matches infra/docker-compose.yml; never used outside dev and test.
 const devDatabaseURL = "postgres://app:app@localhost:5432/app?sslmode=disable" //nolint:gosec // local dev credentials
@@ -68,6 +89,22 @@ func LoadConfig() (Config, error) {
 	c.WorkerConcurrency = envInt("WORKER_CONCURRENCY", 10, &errs)
 	c.JobMaxAttempts = envInt("JOB_MAX_ATTEMPTS", 3, &errs)
 	c.SMTPPort = envInt("SMTP_PORT", 1025, &errs)
+	c.AccessTokenTTL = envDuration("ACCESS_TOKEN_TTL", 15*time.Minute, &errs)
+	c.RefreshTokenTTL = envDuration("REFRESH_TOKEN_TTL", 14*24*time.Hour, &errs)
+	c.CookieSecure = envBool("COOKIE_SECURE", c.Env != "dev" && c.Env != "test", &errs)
+	if c.AccessTokenTTL < time.Minute || c.RefreshTokenTTL <= c.AccessTokenTTL {
+		errs = append(errs, errors.New("ACCESS_TOKEN_TTL must be at least 1m and shorter than REFRESH_TOKEN_TTL"))
+	}
+
+	rawKeys := os.Getenv("JWT_KEYS")
+	if rawKeys == "" && (c.Env == "dev" || c.Env == "test") {
+		rawKeys = devJWTKeys
+	}
+	keys, err := parseJWTKeys(rawKeys)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	c.JWTKeys = keys
 
 	if c.DatabaseURL == "" {
 		if c.Env == "dev" || c.Env == "test" {
@@ -92,9 +129,13 @@ func LoadConfig() (Config, error) {
 
 // String renders the config for logs with secrets redacted.
 func (c Config) String() string {
-	return fmt.Sprintf("env=%s http=%s db=%s smtp=%s:%d smtp_user=%s smtp_password=%s workers=%d",
+	kids := make([]string, len(c.JWTKeys))
+	for i, k := range c.JWTKeys {
+		kids[i] = k.ID
+	}
+	return fmt.Sprintf("env=%s http=%s db=%s smtp=%s:%d smtp_user=%s smtp_password=%s workers=%d jwt_kids=%s",
 		c.Env, c.HTTPAddr, RedactURL(c.DatabaseURL), c.SMTPHost, c.SMTPPort,
-		c.SMTPUsername, redact(c.SMTPPassword), c.WorkerConcurrency)
+		c.SMTPUsername, redact(c.SMTPPassword), c.WorkerConcurrency, strings.Join(kids, ","))
 }
 
 // IsDev reports whether the app runs in local development.
@@ -162,4 +203,42 @@ func splitList(s string) []string {
 		}
 	}
 	return out
+}
+
+// parseJWTKeys reads JWT_KEYS: comma-separated kid:secret pairs, signing key
+// first. Each secret needs at least 32 bytes.
+func parseJWTKeys(raw string) ([]JWTKey, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, errors.New("JWT_KEYS is required when APP_ENV is not dev or test (kid:secret, comma-separated)")
+	}
+	var keys []JWTKey
+	seen := map[string]bool{}
+	for _, pair := range splitList(raw) {
+		id, secret, ok := strings.Cut(pair, ":")
+		id = strings.TrimSpace(id)
+		switch {
+		case !ok || id == "":
+			return nil, errors.New("JWT_KEYS entries must look like kid:secret")
+		case len(secret) < minJWTSecretBytes:
+			return nil, fmt.Errorf("JWT_KEYS secret for kid %q must be at least %d bytes", id, minJWTSecretBytes)
+		case seen[id]:
+			return nil, fmt.Errorf("JWT_KEYS has kid %q twice", id)
+		}
+		seen[id] = true
+		keys = append(keys, JWTKey{ID: id, Secret: []byte(secret)})
+	}
+	return keys, nil
+}
+
+func envDuration(key string, def time.Duration, errs *[]error) time.Duration {
+	v := os.Getenv(key)
+	if v == "" {
+		return def
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		*errs = append(*errs, fmt.Errorf("%s must be a duration like 15m, got %q", key, v))
+		return def
+	}
+	return d
 }

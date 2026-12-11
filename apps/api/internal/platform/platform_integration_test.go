@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
@@ -13,34 +12,15 @@ import (
 	"github.com/riverqueue/river/rivertype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/assessment-platform/api/internal/platform"
+	"github.com/assessment-platform/api/internal/platform/pgtest"
 )
 
-// startPostgres runs a throwaway Postgres in Docker. Set
-// SKIP_INTEGRATION=1 to skip on machines without Docker.
+// startPostgres runs a throwaway Postgres without migrations.
 func startPostgres(t *testing.T) platform.Config {
 	t.Helper()
-	if os.Getenv("SKIP_INTEGRATION") != "" || testing.Short() {
-		t.Skip("integration test skipped")
-	}
-	ctx := context.Background()
-	ctr, err := postgres.Run(ctx, "postgres:18-alpine",
-		postgres.WithDatabase("app"), postgres.WithUsername("app"), postgres.WithPassword("app"),
-		postgres.BasicWaitStrategies(),
-	)
-	testcontainers.CleanupContainer(t, ctr)
-	require.NoError(t, err)
-	url, err := ctr.ConnectionString(ctx, "sslmode=disable")
-	require.NoError(t, err)
-
-	t.Setenv("APP_ENV", "test")
-	t.Setenv("DATABASE_URL", url)
-	cfg, err := platform.LoadConfig()
-	require.NoError(t, err)
-	return cfg
+	return pgtest.StartEmpty(t)
 }
 
 func TestMigrateUpDownUp(t *testing.T) {
