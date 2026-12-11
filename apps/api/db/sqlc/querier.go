@@ -11,22 +11,59 @@ import (
 )
 
 type Querier interface {
+	ArchiveModule(ctx context.Context, arg ArchiveModuleParams) (Module, error)
+	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int32, error)
 	// M1 Identity queries. Reads of company-owned rows always filter on company_id.
 	CreateCompany(ctx context.Context, arg CreateCompanyParams) (CreateCompanyRow, error)
+	// ---------- modules ----------
+	CreateModule(ctx context.Context, arg CreateModuleParams) (Module, error)
+	// ---------- questions ----------
+	CreateQuestion(ctx context.Context, arg CreateQuestionParams) (Question, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	// Callers first load the question with its company_id.
+	DeleteOptions(ctx context.Context, questionID uuid.UUID) error
+	DeleteQuestion(ctx context.Context, arg DeleteQuestionParams) (int64, error)
+	// Callers first load the question with its company_id.
+	DeleteTestCases(ctx context.Context, questionID uuid.UUID) error
 	GetCompany(ctx context.Context, id uuid.UUID) (GetCompanyRow, error)
+	GetLanguage(ctx context.Context, id int32) (GetLanguageRow, error)
+	GetModule(ctx context.Context, arg GetModuleParams) (Module, error)
+	// Locks the module row, so an edit and LockModule cannot interleave: an edit
+	// that passed the locked check commits before the lock is taken, or waits.
+	GetModuleForUpdate(ctx context.Context, arg GetModuleForUpdateParams) (Module, error)
+	GetQuestion(ctx context.Context, arg GetQuestionParams) (Question, error)
 	// Locks the token row so two concurrent refreshes cannot both rotate it.
 	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (GetRefreshTokenForUpdateRow, error)
 	// Sign-in only: the one lookup that is not company-scoped, because the
 	// company is not known until the user is found.
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserInCompany(ctx context.Context, arg GetUserInCompanyParams) (GetUserInCompanyRow, error)
+	InsertOption(ctx context.Context, arg InsertOptionParams) error
 	InsertRefreshToken(ctx context.Context, arg InsertRefreshTokenParams) error
+	InsertTestCase(ctx context.Context, arg InsertTestCaseParams) error
 	// True once `app migrate up` has created River's tables.
 	JobTablesExist(ctx context.Context) (bool, error)
+	// M3 Content Library queries. Every query that touches a company-owned row
+	// filters on company_id; options and test cases are reached through their
+	// question's company_id.
+	// ---------- languages (global) ----------
+	ListLanguages(ctx context.Context, enabledOnly bool) ([]ListLanguagesRow, error)
+	ListModules(ctx context.Context, arg ListModulesParams) ([]ListModulesRow, error)
+	// ---------- options ----------
+	ListOptions(ctx context.Context, arg ListOptionsParams) ([]QuestionOption, error)
+	ListQuestions(ctx context.Context, arg ListQuestionsParams) ([]Question, error)
+	// ---------- test cases ----------
+	ListTestCases(ctx context.Context, arg ListTestCasesParams) ([]TestCase, error)
+	LockModule(ctx context.Context, arg LockModuleParams) (Module, error)
 	RevokeRefreshToken(ctx context.Context, arg RevokeRefreshTokenParams) error
 	RevokeUserRefreshTokens(ctx context.Context, arg RevokeUserRefreshTokensParams) error
 	SetLastLogin(ctx context.Context, arg SetLastLoginParams) error
+	SetVerifyPending(ctx context.Context, arg SetVerifyPendingParams) (Question, error)
+	// Records a verify job's outcome only if the question has not changed since
+	// the job started (same revision, still pending).
+	SetVerifyResult(ctx context.Context, arg SetVerifyResultParams) (int64, error)
+	UpdateModule(ctx context.Context, arg UpdateModuleParams) (Module, error)
+	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (Question, error)
 }
 
 var _ Querier = (*Queries)(nil)

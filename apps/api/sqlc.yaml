@@ -8,6 +8,7 @@ sql:
     queries:
       - db/queries/platform
       - db/queries/identity
+      - db/queries/library
     gen:
       go:
         package: sqlc
@@ -24,6 +25,9 @@ sql:
             go_type: github.com/google/uuid.NullUUID
           - db_type: timestamptz
             go_type: time.Time
+          # Scores and weights (numeric(8,2)); pgx encodes and scans float64.
+          - db_type: pg_catalog.numeric
+            go_type: float64
           - db_type: timestamptz
             nullable: true
             go_type:
