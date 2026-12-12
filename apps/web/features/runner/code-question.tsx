@@ -213,7 +213,7 @@ function Result({ title, sub }: { title: string; sub: CodeSubmission | undefined
           <li key={c.position} className="space-y-1">
             <div className="flex items-center gap-2">
               <span>{c.is_sample ? `Sample ${c.position + 1}` : `Hidden case ${c.position + 1}`}</span>
-              <Badge variant={c.passed || c.status === "ran" ? "secondary" : "outline"}>
+              <Badge variant={c.status === "ran" ? "secondary" : c.passed ? "success" : "destructive"}>
                 {STATUS_TEXT[c.status] ?? c.status}
               </Badge>
               <span className="text-xs text-muted-foreground">
