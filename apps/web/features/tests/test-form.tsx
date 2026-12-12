@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { type Module, useLanguages, useModules } from "@/features/library/api";
 import { errorMessage, zodFields } from "@/features/library/schemas";
+import { plural } from "@/lib/utils";
 import { type TestDetail, type TestModuleInput, useCreateTest, useSaveTest } from "./api";
 import { type TestForm, type TestModuleRow, testFormSchema, toLocalInput } from "./schemas";
 
@@ -259,7 +260,7 @@ export function TestFormView({ test }: { test?: TestDetail }) {
                 <option value="">{modules.isPending ? "Loading modules…" : "Choose a module"}</option>
                 {available.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} ({m.type === "mcq" ? "multiple choice" : "programming"}, {m.question_count} questions)
+                    {m.name} ({m.type === "mcq" ? "multiple choice" : "programming"}, {plural(m.question_count, "question")})
                   </option>
                 ))}
               </Select>

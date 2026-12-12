@@ -193,7 +193,7 @@ function ModuleRunner({
   };
 
   return (
-    <main className="flex flex-1 flex-col gap-4">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-4 sm:px-6">
       {/* M8: tab switches, focus loss and pastes, as the landing page says. */}
       <IntegrityLogger attemptId={session.attempt.id} questionId={q?.id ?? null} />
       <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-background py-3">

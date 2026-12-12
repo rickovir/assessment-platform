@@ -180,7 +180,7 @@ function ModuleSection({ module: m, attemptId }: { module: ModuleDetail; attempt
     <section id={`module-${m.test_module_id}`} aria-label={m.name} className="grid gap-3">
       <div className="flex flex-wrap items-baseline gap-2 border-b pb-2">
         <h2 className="text-lg font-semibold">
-          {m.position}. {m.name}
+          {m.position + 1}. {m.name}
         </h2>
         <span className="text-sm tabular-nums">
           {m.status === "submitted" ? `${formatScore(m.score)} (${formatPoints(m.earned)} / ${formatPoints(m.max_score)})` : ""}

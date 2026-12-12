@@ -139,6 +139,9 @@ test("a recruiter sorts by score, opens a candidate, rates them and exports CSV"
   // Open the lower-scoring candidate.
   await page.getByRole("link", { name: people.low }).click();
   await expect(page.getByRole("heading", { name: people.low })).toBeVisible();
+  // Modules are numbered from 1, as the candidate saw them (position is 0-based).
+  await expect(page.getByRole("heading", { name: `1. Quiz ${run}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `2. Code ${run}` })).toBeVisible();
   await expect(page.getByText("2 of 2 cases passed")).toBeVisible();
   const hidden = page.locator("details", { hasText: "Case 2 (hidden)" });
   await hidden.locator("summary").click();
@@ -168,4 +171,13 @@ test("a recruiter sorts by score, opens a candidate, rates them and exports CSV"
   expect(csv[1]).toContain(",100.00,");
   expect(csv[2]).toContain(people.low);
   expect(csv[2]).toMatch(/,2,Weak on arithmetic$/);
+
+  // The overview numbers modules from 1 and says "1 question", not "1 questions".
+  await page.getByRole("tab", { name: "Overview" }).click();
+  const overview = page.locator("ol > li");
+  await expect(overview.nth(0)).toContainText(/^1\.\s*Quiz/);
+  await expect(overview.nth(0)).toContainText("Multiple choice · 2 questions");
+  await expect(overview.nth(1)).toContainText(/^2\.\s*Code/);
+  await expect(overview.nth(1)).toContainText("Programming · 1 question");
+  await expect(overview.nth(1)).not.toContainText("1 questions");
 });
