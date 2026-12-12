@@ -2,10 +2,11 @@
 
 import { ApiError } from "@assessment/api-client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/features/library/schemas";
+import { ResultsTable } from "@/features/results/results-table";
 import { cn } from "@/lib/utils";
 import { useDeleteTest, usePublishTest, useTest } from "./api";
 import { TestStatusBadge } from "./badges";
@@ -21,7 +22,10 @@ export function TestDetailView({ id }: { id: string }) {
   const test = useTest(id);
   const publish = usePublishTest(id);
   const del = useDeleteTest(id);
-  const [tab, setTab] = useState<Tab>("overview");
+  const initialTab = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>(
+    initialTab === "invitations" || initialTab === "results" ? initialTab : "overview",
+  );
 
   if (test.isPending) return <p className="text-muted-foreground">Loading test…</p>;
   if (test.error) return <p className="text-destructive">{errorMessage(test.error)}</p>;
@@ -162,12 +166,12 @@ export function TestDetailView({ id }: { id: string }) {
         </div>
       )}
 
-      {tab === "results" && (
-        <p className="text-muted-foreground">
-          {counts.completed} of {counts.pending + counts.sent + counts.started + counts.completed} candidates have
-          finished. Scores and reports arrive with grading.
-        </p>
-      )}
+      {tab === "results" &&
+        (draft ? (
+          <p className="text-muted-foreground">Publish the test and invite candidates to see results.</p>
+        ) : (
+          <ResultsTable testId={id} />
+        ))}
     </div>
   );
 }

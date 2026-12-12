@@ -1,7 +1,8 @@
 name: e2e
 
-# Playwright end-to-end tests of the candidate runner (M5): the Go API and
-# worker with the fake code runner, the Next.js app, and Chromium.
+# Playwright end-to-end tests of the candidate runner (M5) and the recruiter
+# results pages (M7): the Go API and worker with the fake code runner, the
+# Next.js app, and Chromium.
 on:
   pull_request:
     paths:

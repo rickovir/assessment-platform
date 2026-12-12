@@ -630,6 +630,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tests/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A test's attempts with total and per-module scores, flags and ratings
+         * @description One row per attempt (a candidate who opened their link), sorted and filtered on the server. Rows without a value for the sort key (no score yet, no rating, not finished) always come last. Not paginated: a test's attempts are returned together.
+         */
+        get: operations["listResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tests/{id}/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The results list as CSV, with the same rows, order and scores
+         * @description Columns: Candidate, Email, Status, Started at, Finished at, Total score (%), Earned, Possible, Result (pass/fail), one "<module> (%)" column per test module, Integrity flags, Rating, Notes. Cells that start with = + - @ tab or CR get a leading apostrophe so spreadsheets do not run them.
+         */
+        get: operations["exportResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt (attempt_id in the results list) */
+                id: components["parameters"]["AttemptId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * One attempt for review, with every answer, code submit and integrity event
+         * @description Modules come in test order, each question in the order the candidate saw it. Recruiters see hidden test cases' input, expected output and output. A module the candidate never opened lists its questions unanswered.
+         */
+        get: operations["getAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attempts/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt (attempt_id in the results list) */
+                id: components["parameters"]["AttemptId"];
+            };
+            cookie?: never;
+        };
+        /** The recruiter's rating and notes on an attempt */
+        get: operations["getReview"];
+        /**
+         * Set the rating (1 to 5, or null) and notes on an attempt
+         * @description Replaces both fields; the last save wins.
+         */
+        put: operations["saveReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1203,6 +1294,215 @@ export interface components {
             /** @description Run only: one input whose output is shown */
             custom_stdin?: string | null;
         };
+        /** @enum {string} */
+        AttemptStatus: "in_progress" | "finished";
+        /** @enum {string} */
+        ModuleProgress: "not_started" | "in_progress" | "submitted";
+        ResultCandidate: {
+            name: string;
+            email: string;
+        };
+        ResultModule: {
+            /**
+             * Format: uuid
+             * @description The test module
+             */
+            id: string;
+            position: number;
+            name: string;
+            type: components["schemas"]["ModuleType"];
+            passing_grade: number;
+        };
+        ResultsList: {
+            test: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @description The columns, in test order */
+                modules: components["schemas"]["ResultModule"][];
+            };
+            items: components["schemas"]["ResultRow"][];
+            /** @description Every invitation of the test, started or not */
+            invited: number;
+        };
+        ResultRow: {
+            /** Format: uuid */
+            attempt_id: string;
+            /** Format: uuid */
+            invitation_id: string;
+            candidate: components["schemas"]["ResultCandidate"];
+            status: components["schemas"]["AttemptStatus"];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @enum {string|null} */
+            finish_reason: "candidate" | "all_submitted" | "deadline" | null;
+            total_earned: number | null;
+            total_possible: number | null;
+            /** @description Percent; null until finished */
+            total_score: number | null;
+            passed: boolean | null;
+            /** @description One per test module, in the order of test.modules */
+            modules: components["schemas"]["ModuleScore"][];
+            flag_count: number;
+            rating: number | null;
+        };
+        ModuleScore: {
+            /** Format: uuid */
+            test_module_id: string;
+            status: components["schemas"]["ModuleProgress"];
+            /** @description Percent; null until submitted and graded */
+            score: number | null;
+            passed: boolean | null;
+        };
+        AttemptDetail: {
+            /** Format: uuid */
+            id: string;
+            test: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: uuid */
+            invitation_id: string;
+            candidate: components["schemas"]["ResultCandidate"];
+            status: components["schemas"]["AttemptStatus"];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @enum {string|null} */
+            finish_reason: "candidate" | "all_submitted" | "deadline" | null;
+            total_earned: number | null;
+            total_possible: number | null;
+            total_score: number | null;
+            passed: boolean | null;
+            modules: components["schemas"]["ModuleDetail"][];
+            integrity: components["schemas"]["Integrity"];
+            review: components["schemas"]["Review"];
+        };
+        ModuleDetail: {
+            /** Format: uuid */
+            test_module_id: string;
+            position: number;
+            name: string;
+            type: components["schemas"]["ModuleType"];
+            passing_grade: number;
+            time_limit_sec: number;
+            status: components["schemas"]["ModuleProgress"];
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            deadline_at: string | null;
+            /** Format: date-time */
+            submitted_at: string | null;
+            /** @enum {string|null} */
+            submit_reason: "candidate" | "time_up" | "test_finished" | "not_started" | null;
+            earned: number | null;
+            max_score: number | null;
+            /** @description Percent */
+            score: number | null;
+            passed: boolean | null;
+            /** @description Sum over the module's answers */
+            time_spent_sec: number;
+            /** @description In the order the candidate saw them */
+            questions: components["schemas"]["QuestionReview"][];
+        };
+        QuestionReview: {
+            /** Format: uuid */
+            id: string;
+            /** @description 1-based, in the candidate's order */
+            number: number;
+            type: components["schemas"]["ModuleType"];
+            body: string;
+            image_url: string | null;
+            max_score: number;
+            /** @description Null when unanswered or while its code is grading */
+            score: number | null;
+            answered: boolean;
+            time_spent_sec: number;
+            /** Format: date-time */
+            answered_at: string | null;
+            /** @description Multiple choice only; empty for code */
+            options: components["schemas"]["OptionReview"][];
+            /** @description Programming only */
+            code: components["schemas"]["CodeAnswerReview"] | null;
+        };
+        OptionReview: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            body: string;
+            correct: boolean;
+            selected: boolean;
+        };
+        CodeAnswerReview: {
+            language_id: number | null;
+            /** @description Display name */
+            language: string | null;
+            /** @description The code in the editor when last saved */
+            source: string;
+            /** @description The last Submit (the one that counts); null when never submitted */
+            submission: components["schemas"]["SubmissionReview"] | null;
+        };
+        SubmissionReview: {
+            /**
+             * Format: uuid
+             * @description Use with POST /code-submissions/{id}/regrade
+             */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "graded" | "error";
+            language_id: number;
+            source: string;
+            score: number | null;
+            max_score: number | null;
+            error: string | null;
+            revision: number;
+            /** Format: date-time */
+            graded_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            cases: components["schemas"]["CaseReview"][];
+        };
+        CaseReview: components["schemas"]["CodeCaseResult"] & {
+            /** @description Null when the case was replaced since */
+            stdin: string | null;
+            expected_output: string | null;
+        };
+        Integrity: {
+            flag_count: number;
+            /** @description Oldest first; empty until M8 Integrity is wired */
+            events: components["schemas"]["IntegrityEvent"][];
+        };
+        IntegrityEvent: {
+            /** @enum {string} */
+            type: "tab_hidden" | "window_blur" | "paste";
+            /** Format: date-time */
+            occurred_at: string;
+            /** Format: uuid */
+            question_id: string | null;
+            paste_length: number | null;
+        };
+        Review: {
+            rating: number | null;
+            notes: string;
+            /**
+             * Format: uuid
+             * @description The recruiter who saved last
+             */
+            reviewed_by: string | null;
+            /**
+             * Format: date-time
+             * @description Null when never saved
+             */
+            updated_at: string | null;
+        };
+        SaveReviewRequest: {
+            rating?: number | null;
+            notes: string;
+        };
         ErrorResponse: {
             error: {
                 /**
@@ -1245,6 +1545,16 @@ export interface components {
         /** @description next_cursor from the previous page */
         Cursor: string;
         Limit: number;
+        /** @description The attempt (attempt_id in the results list) */
+        AttemptId: string;
+        ResultsSort: "score" | "name" | "started_at" | "finished_at" | "rating" | "flags";
+        /** @description Default desc for score, rating and flags, asc otherwise */
+        ResultsOrder: "asc" | "desc";
+        ResultsStatus: components["schemas"]["AttemptStatus"];
+        /** @description Keep passed (true) or failed (false) attempts; unfinished attempts have neither */
+        ResultsPassed: boolean;
+        /** @description Keep candidates whose name or email contains this (any case) */
+        ResultsSearch: string;
     };
     requestBodies: never;
     headers: {
@@ -2332,6 +2642,154 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listResults: {
+        parameters: {
+            query?: {
+                sort?: components["parameters"]["ResultsSort"];
+                /** @description Default desc for score, rating and flags, asc otherwise */
+                order?: components["parameters"]["ResultsOrder"];
+                status?: components["parameters"]["ResultsStatus"];
+                /** @description Keep passed (true) or failed (false) attempts; unfinished attempts have neither */
+                passed?: components["parameters"]["ResultsPassed"];
+                /** @description Keep candidates whose name or email contains this (any case) */
+                q?: components["parameters"]["ResultsSearch"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The results list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    exportResults: {
+        parameters: {
+            query?: {
+                sort?: components["parameters"]["ResultsSort"];
+                /** @description Default desc for score, rating and flags, asc otherwise */
+                order?: components["parameters"]["ResultsOrder"];
+                status?: components["parameters"]["ResultsStatus"];
+                /** @description Keep passed (true) or failed (false) attempts; unfinished attempts have neither */
+                passed?: components["parameters"]["ResultsPassed"];
+                /** @description Keep candidates whose name or email contains this (any case) */
+                q?: components["parameters"]["ResultsSearch"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file (Content-Disposition attachment) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+        };
+    };
+    getAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt (attempt_id in the results list) */
+                id: components["parameters"]["AttemptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt (attempt_id in the results list) */
+                id: components["parameters"]["AttemptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review (updated_at null when never saved) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    saveReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt (attempt_id in the results list) */
+                id: components["parameters"]["AttemptId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
         };
     };
 }

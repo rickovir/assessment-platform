@@ -69,6 +69,7 @@ type Querier interface {
 	GetQuestion(ctx context.Context, arg GetQuestionParams) (Question, error)
 	// Locks the token row so two concurrent refreshes cannot both rotate it.
 	GetRefreshTokenForUpdate(ctx context.Context, tokenHash []byte) (GetRefreshTokenForUpdateRow, error)
+	GetReview(ctx context.Context, arg GetReviewParams) (AttemptReview, error)
 	GetSubmission(ctx context.Context, arg GetSubmissionParams) (CodeSubmission, error)
 	// Locks the row so a re-grade and a finishing job cannot interleave.
 	GetSubmissionForUpdate(ctx context.Context, arg GetSubmissionForUpdateParams) (CodeSubmission, error)
@@ -102,6 +103,7 @@ type Querier interface {
 	// ---------- options ----------
 	ListOptions(ctx context.Context, arg ListOptionsParams) ([]QuestionOption, error)
 	ListQuestions(ctx context.Context, arg ListQuestionsParams) ([]Question, error)
+	ListReviews(ctx context.Context, arg ListReviewsParams) ([]AttemptReview, error)
 	// ---------- test cases ----------
 	ListTestCases(ctx context.Context, arg ListTestCasesParams) ([]TestCase, error)
 	// ---------- test modules ----------
@@ -149,6 +151,8 @@ type Querier interface {
 	// ---------- candidates and invitations ----------
 	// Keeps an existing name unless it is empty.
 	UpsertCandidate(ctx context.Context, arg UpsertCandidateParams) (Candidate, error)
+	// M7 Results and Review queries. Every query filters on company_id.
+	UpsertReview(ctx context.Context, arg UpsertReviewParams) (AttemptReview, error)
 }
 
 var _ Querier = (*Queries)(nil)

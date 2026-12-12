@@ -11,6 +11,7 @@ import (
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/middleware"
 	"github.com/assessment-platform/api/internal/platform"
+	"github.com/assessment-platform/api/internal/results"
 	"github.com/assessment-platform/api/internal/runner"
 	"github.com/assessment-platform/api/internal/tests"
 )
@@ -93,6 +94,11 @@ func registerModules(v1 *gin.RouterGroup, d Deps) error {
 	}
 	runSvc := NewRunner(d.Config, d.DB, libSvc, testSvc, gradeSvc, runJobs)
 	runner.Register(v1, runner.NewHandler(runSvc, d.Config.CookieSecure))
+
+	// M8 Integrity is not merged yet: NoTimeline shows no events and no
+	// flags. Pass M8's Timeline here once it is.
+	resSvc := results.NewService(results.NewRepository(d.DB), runSvc, testSvc, libSvc, gradeSvc, results.NoTimeline{})
+	results.Register(v1, results.NewHandler(resSvc), recruiter)
 	return nil
 }
 
