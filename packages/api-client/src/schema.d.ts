@@ -608,6 +608,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/c/integrity-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a batch of integrity events for the candidate's attempt
+         * @description The runner sends its queued events every 10 s and when the page is hidden. Each event carries a client_id minted in the browser: an event already stored is skipped, so a batch may be retried after a lost connection. occurred_at is clamped to the attempt's start and end. A question the attempt never showed is dropped from the event. Past 2,000 events per attempt new ones are accepted and not stored. Rate limit 1 per second per attempt (burst 10).
+         */
+        post: operations["recordIntegrityEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/code-submissions/{id}/regrade": {
         parameters: {
             query?: never;
@@ -1473,7 +1493,7 @@ export interface components {
         };
         Integrity: {
             flag_count: number;
-            /** @description Oldest first; empty until M8 Integrity is wired */
+            /** @description Oldest first (M8 Integrity) */
             events: components["schemas"]["IntegrityEvent"][];
         };
         IntegrityEvent: {
@@ -1484,6 +1504,34 @@ export interface components {
             /** Format: uuid */
             question_id: string | null;
             paste_length: number | null;
+        };
+        NewIntegrityEvent: {
+            /**
+             * Format: uuid
+             * @description Minted in the browser; retries reuse it
+             */
+            client_id: string;
+            /** @enum {string} */
+            type: "tab_hidden" | "window_blur" | "paste";
+            /**
+             * Format: date-time
+             * @description The browser's time
+             */
+            occurred_at: string;
+            /**
+             * Format: uuid
+             * @description The question on screen (null if none)
+             */
+            question_id?: string | null;
+            /** @description Characters pasted; required for paste, absent otherwise. The text is never sent. */
+            paste_length?: number | null;
+        };
+        RecordIntegrityEventsRequest: {
+            events: components["schemas"]["NewIntegrityEvent"][];
+        };
+        RecordIntegrityEventsResponse: {
+            /** @description Events stored now; duplicates and events past the cap are not counted */
+            recorded: number;
         };
         Review: {
             rating: number | null;
@@ -2616,6 +2664,35 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    recordIntegrityEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordIntegrityEventsRequest"];
+            };
+        };
+        responses: {
+            /** @description How many events were stored now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordIntegrityEventsResponse"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     regradeSubmission: {

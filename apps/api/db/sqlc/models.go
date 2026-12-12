@@ -114,6 +114,18 @@ type IdempotencyKey struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type IntegrityEvent struct {
+	ID            uuid.UUID     `json:"id"`
+	CompanyID     uuid.UUID     `json:"company_id"`
+	AttemptID     uuid.UUID     `json:"attempt_id"`
+	ClientEventID uuid.UUID     `json:"client_event_id"`
+	Type          string        `json:"type"`
+	OccurredAt    time.Time     `json:"occurred_at"`
+	QuestionID    uuid.NullUUID `json:"question_id"`
+	PasteLength   pgtype.Int4   `json:"paste_length"`
+	ReceivedAt    time.Time     `json:"received_at"`
+}
+
 type Invitation struct {
 	ID          uuid.UUID   `json:"id"`
 	CompanyID   uuid.UUID   `json:"company_id"`

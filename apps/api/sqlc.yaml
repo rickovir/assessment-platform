@@ -13,6 +13,7 @@ sql:
       - db/queries/grading
       - db/queries/runner
       - db/queries/results
+      - db/queries/integrity
     gen:
       go:
         package: sqlc

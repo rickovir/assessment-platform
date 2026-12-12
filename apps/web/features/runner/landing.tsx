@@ -52,11 +52,24 @@ export function Landing() {
           <li>Your answers save automatically. If you lose your connection, keep going: they are sent when you are back online.</li>
           <li>When a module&apos;s time runs out it is submitted for you.</li>
           {session.test.sequential && <li>Modules must be taken in order.</li>}
-          <li>
-            We record when you switch away from this tab and when you paste text, and show it to the recruiter with your
-            answers.
-          </li>
         </ul>
+      </section>
+
+      <section aria-labelledby="integrity-notice" className="space-y-2 rounded-lg border p-4">
+        <h2 id="integrity-notice" className="text-lg font-medium">
+          What we record while you answer
+        </h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>When this page is hidden, for example when you switch to another tab or minimise the window.</li>
+          <li>When the window loses focus while the page stays open, for example when you click another app.</li>
+          <li>When you paste text: only the number of characters, never the text itself.</li>
+          <li>The time of each event and the question that was on screen.</li>
+        </ul>
+        <p className="text-sm text-muted-foreground">
+          We do not use your camera or record your screen. The recruiter for this test sees these events next to your
+          answers. They are signals to review, never an automatic fail. We process this data under Indonesia&apos;s
+          Personal Data Protection Law (UU PDP) only to assess this application.
+        </p>
       </section>
 
       <div>
