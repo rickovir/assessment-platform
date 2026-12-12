@@ -60,6 +60,13 @@ test("integrity events reach the candidate detail in order and match the flag co
   const notice = page.getByRole("region", { name: "What we record while you answer" });
   await expect(notice).toContainText("only the number of characters, never the text itself");
   await expect(notice).toContainText("UU PDP");
+  // Wording is shared with the marketing page (features/integrity/notice.ts); pin it here so a change is deliberate.
+  await expect(notice.getByRole("listitem")).toHaveText([
+    "When this page is hidden, for example when you switch to another tab or minimise the window.",
+    "When the window loses focus while the page stays open, for example when you click another app.",
+    "When you paste text: only the number of characters, never the text itself.",
+    "The time of each event and the question that was on screen.",
+  ]);
   await page.getByRole("link", { name: /I understand, show the modules|Continue/ }).click();
   await page.getByTestId("module-1").getByRole("button", { name: /Start|Continue/ }).click();
   await expect(page.getByTestId("timer")).toBeVisible();

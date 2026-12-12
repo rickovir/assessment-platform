@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 // Module pages fill these in: Library (M3), Tests (M4). Results live under a test (M7).
 const items = [
-  { href: "/", label: "Overview" },
+  { href: "/dashboard", label: "Overview" },
   { href: "/library", label: "Library" },
   { href: "/tests", label: "Tests" },
 ];
@@ -16,7 +16,7 @@ export function DashboardNav() {
   return (
     <nav className="flex flex-col gap-1" aria-label="Main">
       {items.map((item) => {
-        const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
           <Link
             key={item.href}
