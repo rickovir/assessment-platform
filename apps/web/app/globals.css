@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/*
+ * Dark mode. <html data-theme> holds the visitor's resolved preference (set before paint by the
+ * script in app/layout.tsx, changed by the theme toggle). Only areas wrapped in `.theme-scope`
+ * (the marketing pages today) follow it; the dashboard and runner stay light until audited.
+ */
+@custom-variant dark (&:where([data-theme="dark"] .theme-scope, [data-theme="dark"] .theme-scope *));
+
 /* shadcn/ui design tokens. Add components with `pnpm dlx shadcn@latest add <name>`. */
 :root {
   --background: oklch(1 0 0);
@@ -19,7 +26,31 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+  --brand: oklch(0.51 0.21 277);
+  --brand-foreground: oklch(0.985 0 0);
   --radius: 0.625rem;
+}
+
+[data-theme="dark"] .theme-scope {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.7 0.15 150);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --brand: oklch(0.68 0.16 277);
+  --brand-foreground: oklch(0.145 0 0);
 }
 
 @theme inline {
@@ -40,6 +71,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -51,5 +86,43 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* Motion used by the marketing page. Everything is switched off for reduced motion below. */
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-spin {
+  to {
+    --angle: 360deg;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

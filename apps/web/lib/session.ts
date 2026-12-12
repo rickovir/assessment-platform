@@ -27,6 +27,6 @@ export const getMe = cache(async (): Promise<Me | null> => {
 /** Keeps a post-login redirect on this site: only same-origin relative paths. */
 export function safeNextPath(next: string | string[] | undefined): string {
   const value = Array.isArray(next) ? next[0] : next;
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/dashboard";
   return value;
 }
