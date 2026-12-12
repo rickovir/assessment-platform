@@ -40,6 +40,16 @@ type Attempt struct {
 	UpdatedAt     time.Time   `json:"updated_at"`
 }
 
+type AttemptReview struct {
+	AttemptID  uuid.UUID     `json:"attempt_id"`
+	CompanyID  uuid.UUID     `json:"company_id"`
+	Rating     pgtype.Int2   `json:"rating"`
+	Notes      string        `json:"notes"`
+	ReviewedBy uuid.NullUUID `json:"reviewed_by"`
+	CreatedAt  time.Time     `json:"created_at"`
+	UpdatedAt  time.Time     `json:"updated_at"`
+}
+
 type Candidate struct {
 	ID        uuid.UUID `json:"id"`
 	CompanyID uuid.UUID `json:"company_id"`

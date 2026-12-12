@@ -37,6 +37,8 @@ tags:
       Writes accept an Idempotency-Key header.
   - name: M6 Grading
     description: Re-grading programming submissions; candidates reach submissions through M5's /c/ paths
+  - name: M7 Results
+    description: The results list, one attempt for review, the recruiter's rating and notes, and the CSV export
 paths:
   /healthz:
     get:
@@ -812,6 +814,114 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/tests/{id}/results:
+    parameters:
+      - { $ref: "#/components/parameters/TestId" }
+    get:
+      operationId: listResults
+      summary: A test's attempts with total and per-module scores, flags and ratings
+      description: >-
+        One row per attempt (a candidate who opened their link), sorted and
+        filtered on the server. Rows without a value for the sort key (no
+        score yet, no rating, not finished) always come last. Not paginated:
+        a test's attempts are returned together.
+      tags: [M7 Results]
+      parameters:
+        - $ref: "#/components/parameters/ResultsSort"
+        - $ref: "#/components/parameters/ResultsOrder"
+        - $ref: "#/components/parameters/ResultsStatus"
+        - $ref: "#/components/parameters/ResultsPassed"
+        - $ref: "#/components/parameters/ResultsSearch"
+      responses:
+        "200":
+          description: The results list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultsList" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/tests/{id}/export.csv:
+    parameters:
+      - { $ref: "#/components/parameters/TestId" }
+    get:
+      operationId: exportResults
+      summary: The results list as CSV, with the same rows, order and scores
+      description: >-
+        Columns: Candidate, Email, Status, Started at, Finished at, Total score
+        (%), Earned, Possible, Result (pass/fail), one "<module> (%)" column per
+        test module, Integrity flags, Rating, Notes. Cells that start with = + -
+        @ tab or CR get a leading apostrophe so spreadsheets do not run them.
+      tags: [M7 Results]
+      parameters:
+        - $ref: "#/components/parameters/ResultsSort"
+        - $ref: "#/components/parameters/ResultsOrder"
+        - $ref: "#/components/parameters/ResultsStatus"
+        - $ref: "#/components/parameters/ResultsPassed"
+        - $ref: "#/components/parameters/ResultsSearch"
+      responses:
+        "200":
+          description: CSV file (Content-Disposition attachment)
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /api/v1/attempts/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/AttemptId" }
+    get:
+      operationId: getAttempt
+      summary: One attempt for review, with every answer, code submit and integrity event
+      description: >-
+        Modules come in test order, each question in the order the candidate
+        saw it. Recruiters see hidden test cases' input, expected output and
+        output. A module the candidate never opened lists its questions
+        unanswered.
+      tags: [M7 Results]
+      responses:
+        "200":
+          description: The attempt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttemptDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/attempts/{id}/review:
+    parameters:
+      - { $ref: "#/components/parameters/AttemptId" }
+    get:
+      operationId: getReview
+      summary: The recruiter's rating and notes on an attempt
+      tags: [M7 Results]
+      responses:
+        "200":
+          description: The review (updated_at null when never saved)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: saveReview
+      summary: Set the rating (1 to 5, or null) and notes on an attempt
+      description: Replaces both fields; the last save wins.
+      tags: [M7 Results]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveReviewRequest" }
+      responses:
+        "200":
+          description: The saved review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -890,6 +1000,35 @@ components:
       name: limit
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    AttemptId:
+      name: id
+      in: path
+      required: true
+      description: The attempt (attempt_id in the results list)
+      schema: { type: string, format: uuid }
+    ResultsSort:
+      name: sort
+      in: query
+      schema: { type: string, enum: [score, name, started_at, finished_at, rating, flags], default: score }
+    ResultsOrder:
+      name: order
+      in: query
+      description: Default desc for score, rating and flags, asc otherwise
+      schema: { type: string, enum: [asc, desc] }
+    ResultsStatus:
+      name: status
+      in: query
+      schema: { $ref: "#/components/schemas/AttemptStatus" }
+    ResultsPassed:
+      name: passed
+      in: query
+      description: Keep passed (true) or failed (false) attempts; unfinished attempts have neither
+      schema: { type: boolean }
+    ResultsSearch:
+      name: q
+      in: query
+      description: Keep candidates whose name or email contains this (any case)
+      schema: { type: string }
   headers:
     AttemptCookie:
       description: Sets `ap_attempt`, httpOnly, path /api/v1/c, until a day after the test's deadline
@@ -1472,6 +1611,224 @@ components:
         language_id: { type: integer, description: One of ModuleRun.languages }
         source: { type: string, maxLength: 65536 }
         custom_stdin: { type: [string, "null"], description: "Run only: one input whose output is shown" }
+    AttemptStatus:
+      type: string
+      enum: [in_progress, finished]
+    ModuleProgress:
+      type: string
+      enum: [not_started, in_progress, submitted]
+    ResultCandidate:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string }
+        email: { type: string }
+    ResultModule:
+      type: object
+      required: [id, position, name, type, passing_grade]
+      properties:
+        id: { type: string, format: uuid, description: The test module }
+        position: { type: integer }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/ModuleType" }
+        passing_grade: { type: number }
+    ResultsList:
+      type: object
+      required: [test, items, invited]
+      properties:
+        test:
+          type: object
+          required: [id, name, modules]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            modules:
+              type: array
+              description: The columns, in test order
+              items: { $ref: "#/components/schemas/ResultModule" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ResultRow" }
+        invited: { type: integer, description: "Every invitation of the test, started or not" }
+    ResultRow:
+      type: object
+      required: [attempt_id, invitation_id, candidate, status, started_at, finished_at, finish_reason, total_earned, total_possible, total_score, passed, modules, flag_count, rating]
+      properties:
+        attempt_id: { type: string, format: uuid }
+        invitation_id: { type: string, format: uuid }
+        candidate: { $ref: "#/components/schemas/ResultCandidate" }
+        status: { $ref: "#/components/schemas/AttemptStatus" }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+        finish_reason: { type: [string, "null"], enum: [candidate, all_submitted, deadline, null] }
+        total_earned: { type: [number, "null"] }
+        total_possible: { type: [number, "null"] }
+        total_score: { type: [number, "null"], description: Percent; null until finished }
+        passed: { type: [boolean, "null"] }
+        modules:
+          type: array
+          description: One per test module, in the order of test.modules
+          items: { $ref: "#/components/schemas/ModuleScore" }
+        flag_count: { type: integer }
+        rating: { type: [integer, "null"], minimum: 1, maximum: 5 }
+    ModuleScore:
+      type: object
+      required: [test_module_id, status, score, passed]
+      properties:
+        test_module_id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/ModuleProgress" }
+        score: { type: [number, "null"], description: Percent; null until submitted and graded }
+        passed: { type: [boolean, "null"] }
+    AttemptDetail:
+      type: object
+      required: [id, test, invitation_id, candidate, status, started_at, finished_at, finish_reason, total_earned, total_possible, total_score, passed, modules, integrity, review]
+      properties:
+        id: { type: string, format: uuid }
+        test:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        invitation_id: { type: string, format: uuid }
+        candidate: { $ref: "#/components/schemas/ResultCandidate" }
+        status: { $ref: "#/components/schemas/AttemptStatus" }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+        finish_reason: { type: [string, "null"], enum: [candidate, all_submitted, deadline, null] }
+        total_earned: { type: [number, "null"] }
+        total_possible: { type: [number, "null"] }
+        total_score: { type: [number, "null"] }
+        passed: { type: [boolean, "null"] }
+        modules:
+          type: array
+          items: { $ref: "#/components/schemas/ModuleDetail" }
+        integrity: { $ref: "#/components/schemas/Integrity" }
+        review: { $ref: "#/components/schemas/Review" }
+    ModuleDetail:
+      type: object
+      required: [test_module_id, position, name, type, passing_grade, time_limit_sec, status, started_at, deadline_at, submitted_at, submit_reason, earned, max_score, score, passed, time_spent_sec, questions]
+      properties:
+        test_module_id: { type: string, format: uuid }
+        position: { type: integer }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/ModuleType" }
+        passing_grade: { type: number }
+        time_limit_sec: { type: integer }
+        status: { $ref: "#/components/schemas/ModuleProgress" }
+        started_at: { type: [string, "null"], format: date-time }
+        deadline_at: { type: [string, "null"], format: date-time }
+        submitted_at: { type: [string, "null"], format: date-time }
+        submit_reason: { type: [string, "null"], enum: [candidate, time_up, test_finished, not_started, null] }
+        earned: { type: [number, "null"] }
+        max_score: { type: [number, "null"] }
+        score: { type: [number, "null"], description: Percent }
+        passed: { type: [boolean, "null"] }
+        time_spent_sec: { type: integer, description: Sum over the module's answers }
+        questions:
+          type: array
+          description: In the order the candidate saw them
+          items: { $ref: "#/components/schemas/QuestionReview" }
+    QuestionReview:
+      type: object
+      required: [id, number, type, body, image_url, max_score, score, answered, time_spent_sec, answered_at, options, code]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, description: "1-based, in the candidate's order" }
+        type: { $ref: "#/components/schemas/ModuleType" }
+        body: { type: string }
+        image_url: { type: [string, "null"] }
+        max_score: { type: number }
+        score: { type: [number, "null"], description: Null when unanswered or while its code is grading }
+        answered: { type: boolean }
+        time_spent_sec: { type: integer }
+        answered_at: { type: [string, "null"], format: date-time }
+        options:
+          type: array
+          description: Multiple choice only; empty for code
+          items: { $ref: "#/components/schemas/OptionReview" }
+        code:
+          description: Programming only
+          oneOf:
+            - { $ref: "#/components/schemas/CodeAnswerReview" }
+            - { type: "null" }
+    OptionReview:
+      type: object
+      required: [id, label, body, correct, selected]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        body: { type: string }
+        correct: { type: boolean }
+        selected: { type: boolean }
+    CodeAnswerReview:
+      type: object
+      required: [language_id, language, source, submission]
+      properties:
+        language_id: { type: [integer, "null"] }
+        language: { type: [string, "null"], description: Display name }
+        source: { type: string, description: The code in the editor when last saved }
+        submission:
+          description: The last Submit (the one that counts); null when never submitted
+          oneOf:
+            - { $ref: "#/components/schemas/SubmissionReview" }
+            - { type: "null" }
+    SubmissionReview:
+      type: object
+      required: [id, status, language_id, source, score, max_score, error, revision, graded_at, created_at, cases]
+      properties:
+        id: { type: string, format: uuid, description: "Use with POST /code-submissions/{id}/regrade" }
+        status: { type: string, enum: [queued, running, graded, error] }
+        language_id: { type: integer }
+        source: { type: string }
+        score: { type: [number, "null"] }
+        max_score: { type: [number, "null"] }
+        error: { type: [string, "null"] }
+        revision: { type: integer }
+        graded_at: { type: [string, "null"], format: date-time }
+        created_at: { type: string, format: date-time }
+        cases:
+          type: array
+          items: { $ref: "#/components/schemas/CaseReview" }
+    CaseReview:
+      allOf:
+        - $ref: "#/components/schemas/CodeCaseResult"
+        - type: object
+          required: [stdin, expected_output]
+          properties:
+            stdin: { type: [string, "null"], description: Null when the case was replaced since }
+            expected_output: { type: [string, "null"] }
+    Integrity:
+      type: object
+      required: [flag_count, events]
+      properties:
+        flag_count: { type: integer }
+        events:
+          type: array
+          description: Oldest first; empty until M8 Integrity is wired
+          items: { $ref: "#/components/schemas/IntegrityEvent" }
+    IntegrityEvent:
+      type: object
+      required: [type, occurred_at, question_id, paste_length]
+      properties:
+        type: { type: string, enum: [tab_hidden, window_blur, paste] }
+        occurred_at: { type: string, format: date-time }
+        question_id: { type: [string, "null"], format: uuid }
+        paste_length: { type: [integer, "null"] }
+    Review:
+      type: object
+      required: [rating, notes, reviewed_by, updated_at]
+      properties:
+        rating: { type: [integer, "null"], minimum: 1, maximum: 5 }
+        notes: { type: string }
+        reviewed_by: { type: [string, "null"], format: uuid, description: The recruiter who saved last }
+        updated_at: { type: [string, "null"], format: date-time, description: Null when never saved }
+    SaveReviewRequest:
+      type: object
+      required: [notes]
+      properties:
+        rating: { type: [integer, "null"], minimum: 1, maximum: 5 }
+        notes: { type: string, maxLength: 10000 }
     ErrorResponse:
       type: object
       required: [error]

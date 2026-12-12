@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// End-to-end tests of the candidate runner (M5). `pnpm --filter web e2e`
+// End-to-end tests of the candidate runner (M5) and results (M7). `pnpm --filter web e2e`
 // starts the Go API and worker (e2e/backend.sh, fake code runner) and the
 // web app, then drives a candidate through a test. Postgres must be running
 // (`make up`).

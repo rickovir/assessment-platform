@@ -12,6 +12,7 @@ sql:
       - db/queries/tests
       - db/queries/grading
       - db/queries/runner
+      - db/queries/results
     gen:
       go:
         package: sqlc
