@@ -22,6 +22,7 @@ import (
 	"github.com/assessment-platform/api/internal/grading"
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/platform"
+	"github.com/assessment-platform/api/internal/runner"
 	"github.com/assessment-platform/api/internal/server"
 	"github.com/assessment-platform/api/internal/tests"
 )
@@ -138,7 +139,7 @@ func worker(ctx context.Context, cfg platform.Config, logger *slog.Logger) error
 		return err
 	}
 
-	runner, err := codeRunner(cfg, logger)
+	codeRun, err := codeRunner(cfg, logger)
 	if err != nil {
 		return err
 	}
@@ -149,12 +150,14 @@ func worker(ctx context.Context, cfg platform.Config, logger *slog.Logger) error
 	workers := platform.NewWorkers()
 	// Modules register their workers here.
 	libSvc := library.NewService(library.NewRepository(db), nil)
-	library.RegisterWorkers(workers, libSvc, runner)
-	tests.RegisterWorkers(workers, tests.NewService(tests.NewRepository(db), libSvc, nil, server.TestOptions(cfg)), mailer)
-	// M6 grades code; the worker never enqueues, so jobs is nil. M5 will
-	// call gradeSvc.SetScoreRecorder with its service here.
+	library.RegisterWorkers(workers, libSvc, codeRun)
+	testSvc := tests.NewService(tests.NewRepository(db), libSvc, nil, server.TestOptions(cfg))
+	tests.RegisterWorkers(workers, testSvc, mailer)
+	// M6 grades code and M5 records the scores; the worker never enqueues,
+	// so jobs is nil.
 	gradeSvc := grading.NewService(grading.NewRepository(db), libSvc, nil)
-	grading.RegisterWorkers(workers, gradeSvc, runner)
+	grading.RegisterWorkers(workers, gradeSvc, codeRun)
+	runner.RegisterWorkers(workers, server.NewRunner(cfg, db, libSvc, testSvc, gradeSvc, nil))
 	jobs, err := platform.NewJobs(db, cfg, workers, logger)
 	if err != nil {
 		return err
@@ -180,6 +183,15 @@ func codeRunner(cfg platform.Config, logger *slog.Logger) (execution.CodeRunner,
 	if cfg.Judge0URL == "" {
 		logger.Warn("JUDGE0_URL is not set: code runs will fail")
 		return unconfiguredRunner{}, nil
+	}
+	// JUDGE0_URL=fake accepts every case without running anything, for the
+	// end-to-end tests and demos. Refused outside dev and test.
+	if cfg.Judge0URL == "fake" {
+		if cfg.Env != "dev" && cfg.Env != "test" {
+			return nil, fmt.Errorf("JUDGE0_URL=fake is only allowed when APP_ENV is dev or test")
+		}
+		logger.Warn("JUDGE0_URL=fake: every code run passes without running")
+		return &execution.FakeRunner{}, nil
 	}
 	return execution.NewJudge0(execution.Judge0Config{BaseURL: cfg.Judge0URL, APIKey: cfg.Judge0APIKey})
 }

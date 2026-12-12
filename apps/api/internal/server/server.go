@@ -11,6 +11,7 @@ import (
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/middleware"
 	"github.com/assessment-platform/api/internal/platform"
+	"github.com/assessment-platform/api/internal/runner"
 	"github.com/assessment-platform/api/internal/tests"
 )
 
@@ -83,10 +84,25 @@ func registerModules(v1 *gin.RouterGroup, d Deps) error {
 	if d.Jobs != nil {
 		gradeJobs = d.Jobs
 	}
-	// M5 will call gradeSvc.SetScoreRecorder with its service here.
 	gradeSvc := grading.NewService(grading.NewRepository(d.DB), libSvc, gradeJobs)
 	grading.Register(v1, grading.NewHandler(gradeSvc), recruiter)
+
+	var runJobs runner.Enqueuer // nil interface when Deps.Jobs is nil (tests)
+	if d.Jobs != nil {
+		runJobs = d.Jobs
+	}
+	runSvc := NewRunner(d.Config, d.DB, libSvc, testSvc, gradeSvc, runJobs)
+	runner.Register(v1, runner.NewHandler(runSvc, d.Config.CookieSecure))
 	return nil
+}
+
+// NewRunner builds M5's service and connects it to M6 as the ScoreRecorder,
+// so graded and re-graded submits reach the attempt totals. The worker
+// calls it too, with jobs nil.
+func NewRunner(cfg platform.Config, db *platform.DB, lib *library.Service, t *tests.Service, grades *grading.Service, jobs runner.Enqueuer) *runner.Service {
+	svc := runner.NewService(runner.NewRepository(db), lib, t, grades, jobs, runner.Options{InvitationKey: cfg.InvitationKey})
+	grades.SetScoreRecorder(svc)
+	return svc
 }
 
 // TestOptions are M4's settings from the config; the worker uses them too.

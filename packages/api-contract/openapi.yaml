@@ -28,6 +28,13 @@ tags:
     description: Modules, questions, options, test cases, languages and Verify
   - name: M4 Tests
     description: Tests, their modules, publishing, invitations and invitation emails
+  - name: M5 Runner
+    description: >-
+      The candidate's test: opening the link, modules with server-owned timers,
+      autosaved answers, Run and Submit for code, finishing. Public paths
+      (security: []): GET /c/{token} sets the httpOnly `ap_attempt` cookie
+      (path /api/v1/c) and every other /c/ path requires it (401 without).
+      Writes accept an Idempotency-Key header.
   - name: M6 Grading
     description: Re-grading programming submissions; candidates reach submissions through M5's /c/ paths
 paths:
@@ -566,6 +573,223 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /api/v1/c/{token}:
+    parameters:
+      - { $ref: "#/components/parameters/InvitationToken" }
+    get:
+      operationId: openCandidateLink
+      summary: Open a candidate link; creates the attempt on the first visit and sets the attempt cookie
+      description: >-
+        Resolves the personal link, marks the invitation started, submits any
+        module whose time is up and returns the test, the candidate and the
+        attempt. Sets the `ap_attempt` cookie that the other /c/ paths need.
+        404 for an unknown link or an unpublished test; 403 once the test's
+        deadline has passed.
+      tags: [M5 Runner]
+      security: []
+      responses:
+        "200":
+          description: The candidate's session
+          headers:
+            Set-Cookie: { $ref: "#/components/headers/AttemptCookie" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CandidateSession" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/c/attempt:
+    get:
+      operationId: getCandidateAttempt
+      summary: The attempt and its modules (needs the attempt cookie)
+      tags: [M5 Runner]
+      security: []
+      responses:
+        "200":
+          description: The attempt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttemptState" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/c/modules/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/TestModuleId" }
+    get:
+      operationId: getCandidateModule
+      summary: An open module's questions, saved answers and server deadline
+      description: >-
+        Questions never include the correct option, explanation, reference
+        solution or hidden cases. 409 when the module is not started or is
+        already submitted (including automatically when its time ran out).
+      tags: [M5 Runner]
+      security: []
+      responses:
+        "200":
+          description: The open module
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/c/modules/{id}/start:
+    parameters:
+      - { $ref: "#/components/parameters/TestModuleId" }
+    post:
+      operationId: startCandidateModule
+      summary: Start a module; the server sets its deadline (starting an open module again returns it)
+      description: >-
+        deadline_at = least(now + the module's time limit, the test's deadline).
+        Answers are accepted until deadline_at plus grace_sec. 409 while another
+        module is open, before earlier modules of a sequential test are
+        submitted, or after the module or the test is finished; 403 after the
+        test's deadline.
+      tags: [M5 Runner]
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The open module
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/c/modules/{id}/submit:
+    parameters:
+      - { $ref: "#/components/parameters/TestModuleId" }
+    post:
+      operationId: submitCandidateModule
+      summary: Submit a module; the last one finishes the test
+      tags: [M5 Runner]
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The attempt after the submit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttemptState" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /api/v1/c/answers/{questionId}:
+    parameters:
+      - { $ref: "#/components/parameters/QuestionIdPath" }
+    put:
+      operationId: saveCandidateAnswer
+      summary: Autosave an answer (at most 2 per second per attempt)
+      description: >-
+        409 once the module's deadline plus grace has passed (the module is then
+        submitted automatically), after the module is submitted, or after the
+        test is finished. time_spent_sec never goes down.
+      tags: [M5 Runner]
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveAnswerRequest" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SavedAnswer" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/c/questions/{questionId}/run:
+    parameters:
+      - { $ref: "#/components/parameters/QuestionIdPath" }
+    post:
+      operationId: runCandidateCode
+      summary: Run code on the sample cases, or one custom input (10 per question, 5 s apart)
+      tags: [M5 Runner]
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CodeRequest" }
+      responses:
+        "202":
+          description: Queued; poll GET /c/submissions/{id} every 2 s
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSubmission" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/c/questions/{questionId}/submit-code:
+    parameters:
+      - { $ref: "#/components/parameters/QuestionIdPath" }
+    post:
+      operationId: submitCandidateCode
+      summary: Submit code for grading against every case; the last submit counts
+      tags: [M5 Runner]
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CodeRequest" }
+      responses:
+        "202":
+          description: Queued; poll GET /c/submissions/{id} every 2 s
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSubmission" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/c/submissions/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/SubmissionId" }
+    get:
+      operationId: getCandidateSubmission
+      summary: Poll one of the candidate's runs or submits (hidden cases without their output)
+      tags: [M5 Runner]
+      security: []
+      responses:
+        "200":
+          description: The run or submit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSubmission" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/c/finish:
+    post:
+      operationId: finishCandidateAttempt
+      summary: Finish the test now; an open module is submitted and unstarted ones score nothing
+      tags: [M5 Runner]
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: The finished attempt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttemptState" }
+        "401": { $ref: "#/components/responses/Error" }
   /api/v1/code-submissions/{id}/regrade:
     parameters:
       - { $ref: "#/components/parameters/SubmissionId" }
@@ -631,6 +855,32 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    InvitationToken:
+      name: token
+      in: path
+      required: true
+      description: The token from the candidate's link (WEB_BASE_URL/t/{token})
+      schema: { type: string }
+    TestModuleId:
+      name: id
+      in: path
+      required: true
+      description: The test module (test_modules.id), as listed in AttemptState.modules
+      schema: { type: string, format: uuid }
+    QuestionIdPath:
+      name: questionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        A client-chosen key (at most 200 characters). The first successful
+        response is stored for the attempt; a retry with the same key gets it
+        back (header Idempotent-Replayed: true) instead of writing again.
+      schema: { type: string, maxLength: 200 }
     Cursor:
       name: cursor
       in: query
@@ -641,6 +891,9 @@ components:
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
   headers:
+    AttemptCookie:
+      description: Sets `ap_attempt`, httpOnly, path /api/v1/c, until a day after the test's deadline
+      schema: { type: string }
     SessionCookies:
       description: Sets (or, on logout and failed refresh, clears) `ap_access` and `ap_refresh`
       schema: { type: string }
@@ -1088,6 +1341,137 @@ components:
             properties:
               email: { type: string }
               reason: { type: string, examples: [not a valid email address, listed more than once, already invited to this test] }
+    CandidateSession:
+      type: object
+      required: [test, candidate, attempt, server_time]
+      properties:
+        test:
+          type: object
+          required: [name, intro, deadline_at, sequential]
+          properties:
+            name: { type: string }
+            intro: { type: string }
+            deadline_at: { type: string, format: date-time }
+            sequential: { type: boolean, description: Modules must be taken in order }
+        candidate:
+          type: object
+          required: [name, email]
+          properties:
+            name: { type: string }
+            email: { type: string }
+        attempt: { $ref: "#/components/schemas/AttemptState" }
+        server_time: { type: string, format: date-time }
+    AttemptState:
+      type: object
+      required: [id, status, started_at, finished_at, modules, server_time]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [in_progress, finished] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+        modules:
+          type: array
+          description: In test order
+          items: { $ref: "#/components/schemas/ModuleSlot" }
+        server_time: { type: string, format: date-time, description: Use it to correct the client clock }
+    ModuleSlot:
+      type: object
+      required: [id, position, name, type, intro, question_count, time_limit_sec, state, can_start, started_at, deadline_at, submitted_at]
+      properties:
+        id: { type: string, format: uuid, description: The test module }
+        position: { type: integer }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/ModuleType" }
+        intro: { type: string }
+        question_count: { type: integer }
+        time_limit_sec: { type: integer }
+        state: { type: string, enum: [not_started, in_progress, submitted] }
+        can_start: { type: boolean, description: Start (or resume) is allowed now }
+        started_at: { type: [string, "null"], format: date-time }
+        deadline_at: { type: [string, "null"], format: date-time, description: Set by the server at start }
+        submitted_at: { type: [string, "null"], format: date-time }
+    ModuleRun:
+      type: object
+      required: [module, questions, answers, languages, server_time, grace_sec]
+      properties:
+        module: { $ref: "#/components/schemas/ModuleSlot" }
+        questions:
+          type: array
+          description: In the candidate's order (fixed at start)
+          items: { $ref: "#/components/schemas/CandidateQuestion" }
+        answers:
+          type: array
+          items: { $ref: "#/components/schemas/SavedAnswer" }
+        languages:
+          type: array
+          description: The languages this module allows (programming only)
+          items: { $ref: "#/components/schemas/Language" }
+        server_time: { type: string, format: date-time }
+        grace_sec: { type: integer, description: Seconds after deadline_at that saves are still accepted }
+    CandidateQuestion:
+      type: object
+      required: [id, type, body, image_url, max_score, options, starter_code, samples, hidden_case_count, cpu_time_ms, memory_kb]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/ModuleType" }
+        body: { type: string }
+        image_url: { type: [string, "null"] }
+        max_score: { type: number }
+        options:
+          type: array
+          description: Multiple choice only; never says which is correct
+          items:
+            type: object
+            required: [id, label, body]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+              body: { type: string }
+        starter_code:
+          type: object
+          description: Starter code by language slug
+          additionalProperties: { type: string }
+        samples:
+          type: array
+          items:
+            type: object
+            required: [stdin, expected_output]
+            properties:
+              stdin: { type: string }
+              expected_output: { type: string }
+        hidden_case_count: { type: integer }
+        cpu_time_ms: { type: integer }
+        memory_kb: { type: integer }
+    AnswerResponse:
+      type: object
+      description: "Multiple choice: option_id (absent or null = blank). Programming: language_id and source."
+      properties:
+        option_id: { type: [string, "null"], format: uuid }
+        language_id: { type: integer }
+        source: { type: string, maxLength: 65536 }
+    SaveAnswerRequest:
+      type: object
+      required: [response]
+      properties:
+        response: { $ref: "#/components/schemas/AnswerResponse" }
+        time_spent_sec: { type: integer, minimum: 0, maximum: 86400, description: Total seconds on this question }
+    SavedAnswer:
+      type: object
+      required: [question_id, response, time_spent_sec, updated_at, last_run_id, last_submit_id]
+      properties:
+        question_id: { type: string, format: uuid }
+        response: { $ref: "#/components/schemas/AnswerResponse" }
+        time_spent_sec: { type: integer }
+        updated_at: { type: string, format: date-time }
+        last_run_id: { type: [string, "null"], format: uuid }
+        last_submit_id: { type: [string, "null"], format: uuid }
+    CodeRequest:
+      type: object
+      required: [language_id, source]
+      properties:
+        language_id: { type: integer, description: One of ModuleRun.languages }
+        source: { type: string, maxLength: 65536 }
+        custom_stdin: { type: [string, "null"], description: "Run only: one input whose output is shown" }
     ErrorResponse:
       type: object
       required: [error]

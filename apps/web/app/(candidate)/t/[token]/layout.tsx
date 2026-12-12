@@ -1,7 +1,18 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { CandidateSessionProvider } from "@/features/runner/session";
 
-// Candidate area: no dashboard chrome. The runner (M5) is a client-side app
-// under this layout, so timers, autosave and the editor live in the browser.
-export default function CandidateLayout({ children }: { children: ReactNode }) {
-  return <div className="mx-auto flex min-h-dvh max-w-5xl flex-col p-4 md:p-8">{children}</div>;
+export const metadata: Metadata = { title: "Your test", robots: { index: false, follow: false } };
+
+// Every runner page opens the link first (GET /api/v1/c/:token), which sets
+// the attempt cookie, so a refresh or a new tab resumes where it left off.
+export default async function RunnerLayout({
+  children,
+  params,
+}: {
+  children: ReactNode;
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+  return <CandidateSessionProvider token={token}>{children}</CandidateSessionProvider>;
 }

@@ -122,6 +122,10 @@ lint-api:
 lint-web:
 	@$(PNPM) -r --if-present lint
 
+.PHONY: e2e
+e2e: ## Candidate runner end-to-end tests (Playwright; needs `make up`; first run: pnpm --filter web exec playwright install chromium)
+	@$(PNPM) --filter web e2e
+
 .PHONY: check-migrations
 check-migrations: ## Check migration names and that every up has a down
 	@bash scripts/check-migrations.sh $(API)/db/migrations

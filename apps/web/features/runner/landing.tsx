@@ -1,0 +1,71 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDate, formatDuration, useRunnerSession } from "./session";
+
+/** /t/[token]: the test, who it is for, and the rules, before starting. */
+export function Landing() {
+  const { token, session } = useRunnerSession();
+  const router = useRouter();
+  const finished = session.attempt.status === "finished";
+  useEffect(() => {
+    if (finished) router.replace(`/t/${token}/done`);
+  }, [finished, router, token]);
+
+  const totalSec = session.attempt.modules.reduce((n, m) => n + m.time_limit_sec, 0);
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-6">
+      <header className="space-y-1">
+        <p className="text-sm text-muted-foreground">Your test</p>
+        <h1 className="text-3xl font-semibold">{session.test.name}</h1>
+        <p className="text-sm text-muted-foreground">
+          Open until {formatDate(session.test.deadline_at)} · {session.attempt.modules.length} module
+          {session.attempt.modules.length === 1 ? "" : "s"} · about {formatDuration(totalSec * 1000)} in total
+        </p>
+      </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Is this you?</CardTitle>
+          <CardDescription>
+            This test was sent to <strong>{session.candidate.name || session.candidate.email}</strong>
+            {session.candidate.name ? ` (${session.candidate.email})` : ""}. If that is not you, close this page.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      {session.test.intro && (
+        <section className="space-y-2">
+          <h2 className="text-lg font-medium">Introduction</h2>
+          <p className="whitespace-pre-wrap text-sm">{session.test.intro}</p>
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-medium">Before you start</h2>
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          <li>Each module has its own timer. It starts when you open the module and keeps running if you close the page.</li>
+          <li>Your answers save automatically. If you lose your connection, keep going: they are sent when you are back online.</li>
+          <li>When a module&apos;s time runs out it is submitted for you.</li>
+          {session.test.sequential && <li>Modules must be taken in order.</li>}
+          <li>
+            We record when you switch away from this tab and when you paste text, and show it to the recruiter with your
+            answers.
+          </li>
+        </ul>
+      </section>
+
+      <div>
+        <Button asChild size="lg">
+          <Link href={`/t/${token}/modules`}>
+            {session.attempt.modules.some((m) => m.state !== "not_started") ? "Continue" : "I understand, show the modules"}
+          </Link>
+        </Button>
+      </div>
+    </main>
+  );
+}

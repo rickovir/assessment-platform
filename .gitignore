@@ -8,3 +8,5 @@ apps/api/bin/
 coverage/
 .DS_Store
 .idea/
+test-results/
+playwright-report/

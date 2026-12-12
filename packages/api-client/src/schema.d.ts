@@ -406,6 +406,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/c/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token from the candidate's link (WEB_BASE_URL/t/{token}) */
+                token: components["parameters"]["InvitationToken"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Open a candidate link; creates the attempt on the first visit and sets the attempt cookie
+         * @description Resolves the personal link, marks the invitation started, submits any module whose time is up and returns the test, the candidate and the attempt. Sets the `ap_attempt` cookie that the other /c/ paths need. 404 for an unknown link or an unpublished test; 403 once the test's deadline has passed.
+         */
+        get: operations["openCandidateLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/attempt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The attempt and its modules (needs the attempt cookie) */
+        get: operations["getCandidateAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/modules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The test module (test_modules.id), as listed in AttemptState.modules */
+                id: components["parameters"]["TestModuleId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * An open module's questions, saved answers and server deadline
+         * @description Questions never include the correct option, explanation, reference solution or hidden cases. 409 when the module is not started or is already submitted (including automatically when its time ran out).
+         */
+        get: operations["getCandidateModule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/modules/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The test module (test_modules.id), as listed in AttemptState.modules */
+                id: components["parameters"]["TestModuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a module; the server sets its deadline (starting an open module again returns it)
+         * @description deadline_at = least(now + the module's time limit, the test's deadline). Answers are accepted until deadline_at plus grace_sec. 409 while another module is open, before earlier modules of a sequential test are submitted, or after the module or the test is finished; 403 after the test's deadline.
+         */
+        post: operations["startCandidateModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/modules/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The test module (test_modules.id), as listed in AttemptState.modules */
+                id: components["parameters"]["TestModuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a module; the last one finishes the test */
+        post: operations["submitCandidateModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/answers/{questionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionId: components["parameters"]["QuestionIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Autosave an answer (at most 2 per second per attempt)
+         * @description 409 once the module's deadline plus grace has passed (the module is then submitted automatically), after the module is submitted, or after the test is finished. time_spent_sec never goes down.
+         */
+        put: operations["saveCandidateAnswer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/questions/{questionId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionId: components["parameters"]["QuestionIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run code on the sample cases, or one custom input (10 per question, 5 s apart) */
+        post: operations["runCandidateCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/questions/{questionId}/submit-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                questionId: components["parameters"]["QuestionIdPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit code for grading against every case; the last submit counts */
+        post: operations["submitCandidateCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/submissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SubmissionId"];
+            };
+            cookie?: never;
+        };
+        /** Poll one of the candidate's runs or submits (hidden cases without their output) */
+        get: operations["getCandidateSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/c/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish the test now; an open module is submitted and unstarted ones score nothing */
+        post: operations["finishCandidateAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/code-submissions/{id}/regrade": {
         parameters: {
             query?: never;
@@ -872,6 +1074,135 @@ export interface components {
                 reason: string;
             }[];
         };
+        CandidateSession: {
+            test: {
+                name: string;
+                intro: string;
+                /** Format: date-time */
+                deadline_at: string;
+                /** @description Modules must be taken in order */
+                sequential: boolean;
+            };
+            candidate: {
+                name: string;
+                email: string;
+            };
+            attempt: components["schemas"]["AttemptState"];
+            /** Format: date-time */
+            server_time: string;
+        };
+        AttemptState: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "in_progress" | "finished";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @description In test order */
+            modules: components["schemas"]["ModuleSlot"][];
+            /**
+             * Format: date-time
+             * @description Use it to correct the client clock
+             */
+            server_time: string;
+        };
+        ModuleSlot: {
+            /**
+             * Format: uuid
+             * @description The test module
+             */
+            id: string;
+            position: number;
+            name: string;
+            type: components["schemas"]["ModuleType"];
+            intro: string;
+            question_count: number;
+            time_limit_sec: number;
+            /** @enum {string} */
+            state: "not_started" | "in_progress" | "submitted";
+            /** @description Start (or resume) is allowed now */
+            can_start: boolean;
+            /** Format: date-time */
+            started_at: string | null;
+            /**
+             * Format: date-time
+             * @description Set by the server at start
+             */
+            deadline_at: string | null;
+            /** Format: date-time */
+            submitted_at: string | null;
+        };
+        ModuleRun: {
+            module: components["schemas"]["ModuleSlot"];
+            /** @description In the candidate's order (fixed at start) */
+            questions: components["schemas"]["CandidateQuestion"][];
+            answers: components["schemas"]["SavedAnswer"][];
+            /** @description The languages this module allows (programming only) */
+            languages: components["schemas"]["Language"][];
+            /** Format: date-time */
+            server_time: string;
+            /** @description Seconds after deadline_at that saves are still accepted */
+            grace_sec: number;
+        };
+        CandidateQuestion: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ModuleType"];
+            body: string;
+            image_url: string | null;
+            max_score: number;
+            /** @description Multiple choice only; never says which is correct */
+            options: {
+                /** Format: uuid */
+                id: string;
+                label: string;
+                body: string;
+            }[];
+            /** @description Starter code by language slug */
+            starter_code: {
+                [key: string]: string;
+            };
+            samples: {
+                stdin: string;
+                expected_output: string;
+            }[];
+            hidden_case_count: number;
+            cpu_time_ms: number;
+            memory_kb: number;
+        };
+        /** @description Multiple choice: option_id (absent or null = blank). Programming: language_id and source. */
+        AnswerResponse: {
+            /** Format: uuid */
+            option_id?: string | null;
+            language_id?: number;
+            source?: string;
+        };
+        SaveAnswerRequest: {
+            response: components["schemas"]["AnswerResponse"];
+            /** @description Total seconds on this question */
+            time_spent_sec?: number;
+        };
+        SavedAnswer: {
+            /** Format: uuid */
+            question_id: string;
+            response: components["schemas"]["AnswerResponse"];
+            time_spent_sec: number;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: uuid */
+            last_run_id: string | null;
+            /** Format: uuid */
+            last_submit_id: string | null;
+        };
+        CodeRequest: {
+            /** @description One of ModuleRun.languages */
+            language_id: number;
+            source: string;
+            /** @description Run only: one input whose output is shown */
+            custom_stdin?: string | null;
+        };
         ErrorResponse: {
             error: {
                 /**
@@ -904,12 +1235,21 @@ export interface components {
         TestId: string;
         InvitationId: string;
         SubmissionId: string;
+        /** @description The token from the candidate's link (WEB_BASE_URL/t/{token}) */
+        InvitationToken: string;
+        /** @description The test module (test_modules.id), as listed in AttemptState.modules */
+        TestModuleId: string;
+        QuestionIdPath: string;
+        /** @description A client-chosen key (at most 200 characters). The first successful response is stored for the attempt; a retry with the same key gets it back (header Idempotent-Replayed: true) instead of writing again. */
+        IdempotencyKey: string;
         /** @description next_cursor from the previous page */
         Cursor: string;
         Limit: number;
     };
     requestBodies: never;
     headers: {
+        /** @description Sets `ap_attempt`, httpOnly, path /api/v1/c, until a day after the test's deadline */
+        AttemptCookie: string;
         /** @description Sets (or, on logout and failed refresh, clears) `ap_access` and `ap_refresh` */
         SessionCookies: string;
     };
@@ -1683,6 +2023,289 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    openCandidateLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token from the candidate's link (WEB_BASE_URL/t/{token}) */
+                token: components["parameters"]["InvitationToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The candidate's session */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["AttemptCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateSession"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getCandidateAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptState"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getCandidateModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The test module (test_modules.id), as listed in AttemptState.modules */
+                id: components["parameters"]["TestModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open module */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    startCandidateModule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client-chosen key (at most 200 characters). The first successful response is stored for the attempt; a retry with the same key gets it back (header Idempotent-Replayed: true) instead of writing again. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The test module (test_modules.id), as listed in AttemptState.modules */
+                id: components["parameters"]["TestModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open module */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    submitCandidateModule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client-chosen key (at most 200 characters). The first successful response is stored for the attempt; a retry with the same key gets it back (header Idempotent-Replayed: true) instead of writing again. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The test module (test_modules.id), as listed in AttemptState.modules */
+                id: components["parameters"]["TestModuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attempt after the submit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptState"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    saveCandidateAnswer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client-chosen key (at most 200 characters). The first successful response is stored for the attempt; a retry with the same key gets it back (header Idempotent-Replayed: true) instead of writing again. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                questionId: components["parameters"]["QuestionIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedAnswer"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    runCandidateCode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client-chosen key (at most 200 characters). The first successful response is stored for the attempt; a retry with the same key gets it back (header Idempotent-Replayed: true) instead of writing again. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                questionId: components["parameters"]["QuestionIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Queued; poll GET /c/submissions/{id} every 2 s */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSubmission"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    submitCandidateCode: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client-chosen key (at most 200 characters). The first successful response is stored for the attempt; a retry with the same key gets it back (header Idempotent-Replayed: true) instead of writing again. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                questionId: components["parameters"]["QuestionIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Queued; poll GET /c/submissions/{id} every 2 s */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSubmission"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCandidateSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["SubmissionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run or submit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSubmission"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    finishCandidateAttempt: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A client-chosen key (at most 200 characters). The first successful response is stored for the attempt; a retry with the same key gets it back (header Idempotent-Replayed: true) instead of writing again. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The finished attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptState"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     regradeSubmission: {

@@ -11,6 +11,35 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Answer struct {
+	ID              uuid.UUID `json:"id"`
+	CompanyID       uuid.UUID `json:"company_id"`
+	ModuleAttemptID uuid.UUID `json:"module_attempt_id"`
+	QuestionID      uuid.UUID `json:"question_id"`
+	Response        []byte    `json:"response"`
+	Score           *float64  `json:"score"`
+	TimeSpentSec    int32     `json:"time_spent_sec"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type Attempt struct {
+	ID            uuid.UUID   `json:"id"`
+	CompanyID     uuid.UUID   `json:"company_id"`
+	InvitationID  uuid.UUID   `json:"invitation_id"`
+	TestID        uuid.UUID   `json:"test_id"`
+	Status        string      `json:"status"`
+	StartedAt     time.Time   `json:"started_at"`
+	FinishedAt    *time.Time  `json:"finished_at"`
+	FinishReason  pgtype.Text `json:"finish_reason"`
+	TotalEarned   *float64    `json:"total_earned"`
+	TotalPossible *float64    `json:"total_possible"`
+	TotalScore    *float64    `json:"total_score"`
+	Passed        pgtype.Bool `json:"passed"`
+	CreatedAt     time.Time   `json:"created_at"`
+	UpdatedAt     time.Time   `json:"updated_at"`
+}
+
 type Candidate struct {
 	ID        uuid.UUID `json:"id"`
 	CompanyID uuid.UUID `json:"company_id"`
@@ -66,6 +95,15 @@ type Company struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type IdempotencyKey struct {
+	CompanyID  uuid.UUID `json:"company_id"`
+	AttemptID  uuid.UUID `json:"attempt_id"`
+	Key        string    `json:"key"`
+	StatusCode int32     `json:"status_code"`
+	Body       []byte    `json:"body"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type Invitation struct {
 	ID          uuid.UUID   `json:"id"`
 	CompanyID   uuid.UUID   `json:"company_id"`
@@ -109,6 +147,24 @@ type Module struct {
 	ArchivedAt   *time.Time    `json:"archived_at"`
 	CreatedAt    time.Time     `json:"created_at"`
 	UpdatedAt    time.Time     `json:"updated_at"`
+}
+
+type ModuleAttempt struct {
+	ID            uuid.UUID   `json:"id"`
+	CompanyID     uuid.UUID   `json:"company_id"`
+	AttemptID     uuid.UUID   `json:"attempt_id"`
+	TestModuleID  uuid.UUID   `json:"test_module_id"`
+	StartedAt     *time.Time  `json:"started_at"`
+	DeadlineAt    *time.Time  `json:"deadline_at"`
+	SubmittedAt   *time.Time  `json:"submitted_at"`
+	SubmitReason  pgtype.Text `json:"submit_reason"`
+	QuestionOrder []uuid.UUID `json:"question_order"`
+	Earned        *float64    `json:"earned"`
+	MaxScore      *float64    `json:"max_score"`
+	Score         *float64    `json:"score"`
+	Passed        pgtype.Bool `json:"passed"`
+	CreatedAt     time.Time   `json:"created_at"`
+	UpdatedAt     time.Time   `json:"updated_at"`
 }
 
 type Question struct {
