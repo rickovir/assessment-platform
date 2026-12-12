@@ -18,7 +18,7 @@ export function Landing() {
 
   const totalSec = session.attempt.modules.reduce((n, m) => n + m.time_limit_sec, 0);
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-6">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-6">
       <header className="space-y-1">
         <p className="text-sm text-muted-foreground">Your test</p>
         <h1 className="text-3xl font-semibold">{session.test.name}</h1>

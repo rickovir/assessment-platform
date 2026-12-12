@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/features/library/schemas";
 import { ResultsTable } from "@/features/results/results-table";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { useDeleteTest, usePublishTest, useTest } from "./api";
 import { TestStatusBadge } from "./badges";
 import { InvitationTable, InvitePanel } from "./invitations";
@@ -132,19 +132,19 @@ export function TestDetailView({ id }: { id: string }) {
               {t.modules.map((m) => (
                 <li key={m.id} className="rounded-lg border p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-muted-foreground">{m.position}.</span>
+                    <span className="text-muted-foreground">{m.position + 1}.</span>
                     <Link href={`/library/${m.module_id}`} className="font-medium hover:underline">
                       {m.module.name}
                     </Link>
                     <span className="text-xs text-muted-foreground">
-                      {m.module.type === "mcq" ? "Multiple choice" : "Programming"} · {m.module.question_count}{" "}
-                      questions
+                      {m.module.type === "mcq" ? "Multiple choice" : "Programming"} ·{" "}
+                      {plural(m.module.question_count, "question")}
                     </span>
                     {m.module.archived_at && <span className="text-xs text-destructive">Archived</span>}
                   </div>
                   <div className="mt-1 text-muted-foreground">
                     {Math.round(m.time_limit_sec / 60)} min · pass at {m.passing_grade}%
-                    {m.module.type === "programming" && ` · ${m.allowed_language_ids.length} languages`}
+                    {m.module.type === "programming" && ` · ${plural(m.allowed_language_ids.length, "language")}`}
                   </div>
                 </li>
               ))}
