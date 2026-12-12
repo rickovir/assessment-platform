@@ -8,6 +8,7 @@ import (
 	"github.com/assessment-platform/api/internal/grading"
 	"github.com/assessment-platform/api/internal/health"
 	"github.com/assessment-platform/api/internal/identity"
+	"github.com/assessment-platform/api/internal/integrity"
 	"github.com/assessment-platform/api/internal/library"
 	"github.com/assessment-platform/api/internal/middleware"
 	"github.com/assessment-platform/api/internal/platform"
@@ -93,11 +94,14 @@ func registerModules(v1 *gin.RouterGroup, d Deps) error {
 		runJobs = d.Jobs
 	}
 	runSvc := NewRunner(d.Config, d.DB, libSvc, testSvc, gradeSvc, runJobs)
-	runner.Register(v1, runner.NewHandler(runSvc, d.Config.CookieSecure))
+	runHandler := runner.NewHandler(runSvc, d.Config.CookieSecure)
+	runner.Register(v1, runHandler)
 
-	// M8 Integrity is not merged yet: NoTimeline shows no events and no
-	// flags. Pass M8's Timeline here once it is.
-	resSvc := results.NewService(results.NewRepository(d.DB), runSvc, testSvc, libSvc, gradeSvc, results.NoTimeline{})
+	// M8 records events behind M5's candidate cookie and gives M7 the timeline.
+	intSvc := integrity.NewService(integrity.NewRepository(d.DB), runSvc)
+	integrity.Register(v1, integrity.NewHandler(intSvc), runHandler.RequireCandidate)
+
+	resSvc := results.NewService(results.NewRepository(d.DB), runSvc, testSvc, libSvc, gradeSvc, Timeline(intSvc))
 	results.Register(v1, results.NewHandler(resSvc), recruiter)
 	return nil
 }

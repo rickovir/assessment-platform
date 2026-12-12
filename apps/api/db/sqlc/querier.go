@@ -12,6 +12,8 @@ import (
 
 type Querier interface {
 	ArchiveModule(ctx context.Context, arg ArchiveModuleParams) (Module, error)
+	CountEvents(ctx context.Context, arg CountEventsParams) (int64, error)
+	CountEventsByAttempt(ctx context.Context, arg CountEventsByAttemptParams) ([]CountEventsByAttemptRow, error)
 	CountInvitationsByStatus(ctx context.Context, arg CountInvitationsByStatusParams) ([]CountInvitationsByStatusRow, error)
 	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int32, error)
 	// M5 Candidate Runner queries. Every query filters on company_id.
@@ -81,6 +83,8 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserInCompany(ctx context.Context, arg GetUserInCompanyParams) (GetUserInCompanyRow, error)
 	InsertCaseResult(ctx context.Context, arg InsertCaseResultParams) error
+	// M8 Integrity queries. Every query filters on company_id.
+	InsertEvent(ctx context.Context, arg InsertEventParams) (int64, error)
 	InsertOption(ctx context.Context, arg InsertOptionParams) error
 	InsertRefreshToken(ctx context.Context, arg InsertRefreshTokenParams) error
 	InsertTestCase(ctx context.Context, arg InsertTestCaseParams) error
@@ -92,6 +96,7 @@ type Querier interface {
 	ListAttemptAnswers(ctx context.Context, arg ListAttemptAnswersParams) ([]Answer, error)
 	ListAttemptsByTest(ctx context.Context, arg ListAttemptsByTestParams) ([]Attempt, error)
 	ListCaseResults(ctx context.Context, arg ListCaseResultsParams) ([]CodeCaseResult, error)
+	ListEvents(ctx context.Context, arg ListEventsParams) ([]IntegrityEvent, error)
 	ListInvitations(ctx context.Context, arg ListInvitationsParams) ([]ListInvitationsRow, error)
 	// M3 Content Library queries. Every query that touches a company-owned row
 	// filters on company_id; options and test cases are reached through their

@@ -48,9 +48,8 @@ type Submissions interface {
 }
 
 // Timeline is M8's read contract for M7 (Modules tab, Shared contracts).
-// Both methods are company-scoped. Until M8 is merged the server wires
-// NoTimeline; M8's service implements this interface (or the server adapts
-// it).
+// Both methods are company-scoped. The server adapts M8's
+// integrity.Timeline to it (server.Timeline).
 type Timeline interface {
 	// ForAttempt returns an attempt's integrity events, oldest first.
 	ForAttempt(ctx context.Context, attemptID runner.AttemptID) ([]IntegrityEvent, error)
@@ -69,7 +68,7 @@ type IntegrityEvent struct {
 	PasteLength *int `json:"paste_length"`
 }
 
-// NoTimeline is a Timeline with no events, used until M8 is merged.
+// NoTimeline is a Timeline with no events (tests, or a server without M8).
 type NoTimeline struct{}
 
 // ForAttempt implements Timeline.

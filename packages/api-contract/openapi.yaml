@@ -39,6 +39,11 @@ tags:
     description: Re-grading programming submissions; candidates reach submissions through M5's /c/ paths
   - name: M7 Results
     description: The results list, one attempt for review, the recruiter's rating and notes, and the CSV export
+  - name: M8 Integrity
+    description: >-
+      Integrity events the runner records during an attempt (tab hidden, window
+      blur, paste). Public path (security: []) behind M5's `ap_attempt` cookie;
+      recruiters read the events through M7's GET /attempts/{id}.
 paths:
   /healthz:
     get:
@@ -792,6 +797,36 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/AttemptState" }
         "401": { $ref: "#/components/responses/Error" }
+  /api/v1/c/integrity-events:
+    post:
+      operationId: recordIntegrityEvents
+      summary: Record a batch of integrity events for the candidate's attempt
+      description: >-
+        The runner sends its queued events every 10 s and when the page is hidden.
+        Each event carries a client_id minted in the browser: an event already
+        stored is skipped, so a batch may be retried after a lost connection.
+        occurred_at is clamped to the attempt's start and end. A question the
+        attempt never showed is dropped from the event. Past 2,000 events per
+        attempt new ones are accepted and not stored. Rate limit 1 per second
+        per attempt (burst 10).
+      tags: [M8 Integrity]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordIntegrityEventsRequest" }
+      responses:
+        "200":
+          description: How many events were stored now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordIntegrityEventsResponse" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /api/v1/code-submissions/{id}/regrade:
     parameters:
       - { $ref: "#/components/parameters/SubmissionId" }
@@ -1805,7 +1840,7 @@ components:
         flag_count: { type: integer }
         events:
           type: array
-          description: Oldest first; empty until M8 Integrity is wired
+          description: Oldest first (M8 Integrity)
           items: { $ref: "#/components/schemas/IntegrityEvent" }
     IntegrityEvent:
       type: object
@@ -1815,6 +1850,33 @@ components:
         occurred_at: { type: string, format: date-time }
         question_id: { type: [string, "null"], format: uuid }
         paste_length: { type: [integer, "null"] }
+    NewIntegrityEvent:
+      type: object
+      required: [client_id, type, occurred_at]
+      properties:
+        client_id: { type: string, format: uuid, description: Minted in the browser; retries reuse it }
+        type: { type: string, enum: [tab_hidden, window_blur, paste] }
+        occurred_at: { type: string, format: date-time, description: The browser's time }
+        question_id: { type: [string, "null"], format: uuid, description: The question on screen (null if none) }
+        paste_length:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 10000000
+          description: Characters pasted; required for paste, absent otherwise. The text is never sent.
+    RecordIntegrityEventsRequest:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: "#/components/schemas/NewIntegrityEvent" }
+    RecordIntegrityEventsResponse:
+      type: object
+      required: [recorded]
+      properties:
+        recorded: { type: integer, description: Events stored now; duplicates and events past the cap are not counted }
     Review:
       type: object
       required: [rating, notes, reviewed_by, updated_at]

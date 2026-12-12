@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IntegrityLogger } from "@/features/integrity/integrity-logger";
 import { cn } from "@/lib/utils";
 import {
   type AnswerResponse,
@@ -87,7 +88,7 @@ function ModuleRunner({
   saver: ReturnType<typeof useSaver>;
   goList: (notice?: string) => void;
 }) {
-  const { token } = useRunnerSession();
+  const { token, session } = useRunnerSession();
   const router = useRouter();
   const qc = useQueryClient();
   const moduleId = run.module.id;
@@ -193,6 +194,8 @@ function ModuleRunner({
 
   return (
     <main className="flex flex-1 flex-col gap-4">
+      {/* M8: tab switches, focus loss and pastes, as the landing page says. */}
+      <IntegrityLogger attemptId={session.attempt.id} questionId={q?.id ?? null} />
       <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b bg-background py-3">
         <div>
           <h1 className="text-lg font-semibold">{run.module.name}</h1>

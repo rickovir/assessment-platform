@@ -38,20 +38,22 @@ func Register(v1 *gin.RouterGroup, h *Handler) {
 	c := v1.Group("/c")
 	c.GET("/:token", h.Open)
 
-	auth := c.Group("", h.requireCandidate)
+	auth := c.Group("", h.RequireCandidate)
 	auth.GET("/attempt", h.State)
 	auth.POST("/modules/:id/start", h.idempotent(h.StartModule))
 	auth.GET("/modules/:id", h.Module)
 	auth.POST("/modules/:id/submit", h.idempotent(h.SubmitModule))
 	// Autosave: at most 2 per second per attempt (burst 4).
-	auth.PUT("/answers/:questionId", middleware.RateLimit(byAttempt, 500*time.Millisecond, 4), h.idempotent(h.SaveAnswer))
+	auth.PUT("/answers/:questionId", middleware.RateLimit(ByAttempt, 500*time.Millisecond, 4), h.idempotent(h.SaveAnswer))
 	auth.POST("/questions/:questionId/run", h.idempotent(h.Run))
 	auth.POST("/questions/:questionId/submit-code", h.idempotent(h.SubmitCode))
 	auth.GET("/submissions/:id", h.Submission)
 	auth.POST("/finish", h.idempotent(h.Finish))
 }
 
-func byAttempt(c *gin.Context) string {
+// ByAttempt keys a rate limit by the candidate's attempt (after
+// RequireCandidate), or by client IP when there is none.
+func ByAttempt(c *gin.Context) string {
 	id, _ := c.Get(attemptKeyName)
 	if a, ok := id.(AttemptID); ok {
 		return a.String()
@@ -61,15 +63,21 @@ func byAttempt(c *gin.Context) string {
 
 const attemptKeyName = "runner.attempt"
 
+// CandidateAttempt is the attempt RequireCandidate authenticated; the zero
+// ID when the request did not pass through it.
+func CandidateAttempt(c *gin.Context) AttemptID { return attemptOf(c) }
+
 func attemptOf(c *gin.Context) AttemptID {
 	id, _ := c.Get(attemptKeyName)
 	a, _ := id.(AttemptID)
 	return a
 }
 
-// requireCandidate checks the attempt-session cookie and scopes the request
-// to the attempt's company.
-func (h *Handler) requireCandidate(c *gin.Context) {
+// RequireCandidate checks the attempt-session cookie and scopes the request
+// to the attempt's company (identity.WithCompany). Other modules mount their
+// candidate paths under /c behind it (M8) and read the attempt with
+// CandidateAttempt.
+func (h *Handler) RequireCandidate(c *gin.Context) {
 	cookie, err := c.Cookie(SessionCookie)
 	if err != nil || cookie == "" {
 		middleware.Fail(c, apperr.New(apperr.CodeUnauthorized, "open your test link again"))
