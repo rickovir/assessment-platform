@@ -1,6 +1,6 @@
 # Landing page design plan
 
-Status: **proposal for review**, nothing built yet.
+Status: **approved design**, nothing built yet. How to build it: [docs/landing-page-implementation-plan.md](docs/landing-page-implementation-plan.md).
 Scope: a new **public marketing page** for the assessment platform, aimed at recruiters and companies. The recruiter home (`/` today) and the candidate landing (`/t/[token]`) are out of scope, except where this plan touches them (routing, shared tokens).
 
 ---
@@ -143,7 +143,7 @@ Copy direction (pick one headline in review):
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  Graded in   [Py] [JS] [TS] [Go] [Java] [C++] [C#] ...                     │
+│  Graded in   [Python 3] [JavaScript (Node.js)] [Go]                         │
 │  ─────────────────────────────────────────────────────────────────────     │
 │  Seconds            0                       1 link                         │
 │  to grade a         cameras or screen       per candidate,                 │
