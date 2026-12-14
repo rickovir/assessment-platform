@@ -64,7 +64,7 @@ export function ResultsPreview({ rows = candidates.length }: { rows?: number }) 
             </thead>
             <tbody>
               {candidates.slice(0, rows).map((c, i) => (
-                <tr key={c.email} className={cn("border-t", i === 0 && "bg-brand/5")}>
+                <tr key={c.email} className={cn("border-t", i === 0 && "shadow-[inset_3px_0_0_var(--color-brand)]")}>
                   <td className="px-3 py-2">
                     <div className="font-medium">{c.name}</div>
                     <div className="hidden text-muted-foreground sm:block">{c.email}</div>

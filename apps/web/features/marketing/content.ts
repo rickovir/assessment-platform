@@ -3,6 +3,8 @@
 
 export const SITE = {
   name: "Assessment Platform",
+  /** Public origin, for the sitemap and absolute share-image URLs. Set NEXT_PUBLIC_SITE_URL in production. */
+  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   /** Where "Request access" goes. Empty until NEXT_PUBLIC_CONTACT_EMAIL is set: the button then falls back to Sign in. */
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "",
   /** Footer legal links; hidden while empty (Privacy and Terms pages don't exist yet). */
