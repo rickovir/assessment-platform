@@ -11,8 +11,15 @@ export function Hero({ signedIn }: { signedIn: boolean }) {
     <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-background pt-16 md:pt-24">
       {/* Background: photo under a strong fade, a faint grid, a brand glow and grain. All decorative. */}
       <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[70vh] min-h-[520px]">
-        <Photo photo={PHOTOS.hero} sizes="100vw" preload className="opacity-60" />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/70 via-background/90 to-background" />
+        {/* A night photo: faint texture in light mode, the visible city at night in dark mode. */}
+        <Photo
+          photo={PHOTOS.hero}
+          sizes="100vw"
+          preload
+          decorative
+          className="opacity-15 grayscale dark:opacity-90 dark:grayscale-0"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/85 to-background dark:from-background/20 dark:via-background/65" />
         <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] [mask-image:radial-gradient(60%_60%_at_50%_30%,black,transparent)] bg-[size:48px_48px] opacity-60" />
       </div>
       <div

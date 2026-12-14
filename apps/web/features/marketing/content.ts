@@ -141,11 +141,11 @@ export const CTA = {
 };
 
 /**
- * Unsplash photos per slot (DESIGN.md §4.4). Null until chosen and self-hosted under
- * public/marketing/photos/ (plan PR 2); the page shows a gradient placeholder meanwhile.
+ * Unsplash photos per slot (DESIGN.md §4.4), self-hosted under public/marketing/photos/ and credited in
+ * CREDITS.md there. Set a slot to null to fall back to the gradient placeholder.
  */
-export const PHOTOS: Record<"hero" | "candidate" | "cta", { src: string; alt: string } | null> = {
-  hero: null,
-  candidate: null,
-  cta: null,
+export const PHOTOS: Record<"hero" | "candidate" | "cta", { src: string; alt: string; by: string } | null> = {
+  hero: { src: "/marketing/photos/hero.jpg", alt: "A desk with a keyboard and lamp in front of a window over city lights at night", by: "JC Gellidon" },
+  candidate: { src: "/marketing/photos/candidate.jpg", alt: "A developer working calmly on a laptop in a café", by: "Arun K" },
+  cta: { src: "/marketing/photos/cta.jpg", alt: "The Jakarta skyline reflected in a lake at dawn", by: "Ache Dipro" },
 };

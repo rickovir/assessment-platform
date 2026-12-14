@@ -11,7 +11,7 @@ export function CtaBand({ signedIn }: { signedIn: boolean }) {
         <div className="relative isolate overflow-hidden rounded-[calc(1rem-1px)] bg-zinc-950 px-6 py-20 text-center md:py-28">
           {/* Duotone: the photo in luminosity over the brand colour, darkened for contrast. */}
           <div aria-hidden className="absolute inset-0 -z-10 bg-brand">
-            <Photo photo={PHOTOS.cta} sizes="(min-width: 1152px) 1152px, 100vw" className="opacity-60 mix-blend-luminosity" />
+            <Photo photo={PHOTOS.cta} decorative sizes="(min-width: 1152px) 1152px, 100vw" className="opacity-60 mix-blend-luminosity" />
             <div className="absolute inset-0 bg-zinc-950/60" />
             <div className="absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklch,var(--color-brand)_45%,transparent),transparent)]" />
           </div>

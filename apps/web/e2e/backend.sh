@@ -15,7 +15,8 @@ export LOG_LEVEL="${LOG_LEVEL:-warn}"
 go build -o bin/e2e-app ./cmd/app
 ./bin/e2e-app migrate up
 # The recruiter the tests sign in as; a second run finds it already there.
-SEED_PASSWORD="$E2E_PASSWORD" ./bin/e2e-app seed company --name "E2E Company" --admin-email "$E2E_EMAIL" >/dev/null 2>&1 || true
+# E2E_COMPANY names the company (the marketing screenshots use a fictional one).
+SEED_PASSWORD="$E2E_PASSWORD" ./bin/e2e-app seed company --name "${E2E_COMPANY:-E2E Company}" --admin-email "$E2E_EMAIL" >/dev/null 2>&1 || true
 
 ./bin/e2e-app worker &
 worker=$!

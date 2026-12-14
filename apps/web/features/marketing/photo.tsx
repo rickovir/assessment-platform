@@ -9,11 +9,14 @@ export function Photo({
   photo,
   sizes,
   preload = false,
+  decorative = false,
   className,
 }: {
-  photo: { src: string; alt: string } | null;
+  photo: { src: string; alt: string; by?: string } | null;
   sizes: string;
   preload?: boolean;
+  /** Background use: empty alt so screen readers skip it. */
+  decorative?: boolean;
   className?: string;
 }) {
   if (!photo) {
@@ -30,7 +33,7 @@ export function Photo({
   return (
     <Image
       src={photo.src}
-      alt={photo.alt}
+      alt={decorative ? "" : photo.alt}
       fill
       sizes={sizes}
       preload={preload}
