@@ -27,7 +27,13 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /marketing-shots/ },
+    // Landing page screenshots (apps/web/public/marketing/README.md): only with SHOTS=1.
+    ...(process.env.SHOTS
+      ? [{ name: "shots", testMatch: /marketing-shots/, use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } }]
+      : []),
+  ],
   webServer: [
     {
       command: "bash e2e/backend.sh",
@@ -40,6 +46,7 @@ export default defineConfig({
         E2E_WEB_URL: e2eEnv.webUrl,
         E2E_EMAIL: e2eEnv.email,
         E2E_PASSWORD: e2eEnv.password,
+        ...(process.env.E2E_COMPANY ? { E2E_COMPANY: process.env.E2E_COMPANY } : {}),
       },
     },
     {
