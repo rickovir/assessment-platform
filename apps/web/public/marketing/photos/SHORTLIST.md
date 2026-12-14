@@ -1,8 +1,8 @@
 # Photo shortlist (DESIGN.md §4.4)
 
 Picked from Unsplash searches on 2026-12-14. All are under the free [Unsplash License](https://unsplash.com/license), not Unsplash+.
-Pick one per slot (or say "none" to keep the gradient placeholder). Once picked, the files are downloaded, cropped,
-graded and saved here as `{slot}.jpg`, credited in `CREDITS.md`, and set in `PHOTOS` in
+**Picked: H1, C1, T1** (see CREDITS.md). The rest stay here as alternatives. To swap, download the new one, crop,
+save it over `{slot}.jpg`, update `CREDITS.md` and, if needed, the alt text in `PHOTOS` in
 `features/marketing/content.ts`.
 
 ## Hero background (16:9, sits under a strong fade; no faces)
