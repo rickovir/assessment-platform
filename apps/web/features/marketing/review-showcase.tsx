@@ -9,7 +9,7 @@ export function ReviewShowcase() {
     <Section id="review" eyebrow={REVIEW.eyebrow} title={REVIEW.title} lead={REVIEW.lead} className="bg-muted/40">
       <div className="relative">
         {/* The results table sits behind, the attempt detail in front, offset (desktop only). */}
-        <div aria-hidden className="pointer-events-none absolute top-0 left-0 hidden w-[70%] opacity-60 lg:block">
+        <div aria-hidden data-decorative className="pointer-events-none absolute top-0 left-0 hidden w-[70%] opacity-60 lg:block">
           <BrowserFrame path="/tests/backend-engineer-go/results">
             <ResultsPreview rows={3} />
           </BrowserFrame>
